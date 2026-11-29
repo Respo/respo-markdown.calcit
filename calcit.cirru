@@ -173,7 +173,7 @@
                   , code-block
                 , code-block
           :examples $ []
-          :schema $ quote $ Fn (List respo-md.util.core/CodeLine) (Map Tag O) (-> respo.schema/Component) (:generics O) (:features :state)
+          :schema $ quote $ Fn (List respo-md.util.core/CodeLine) (Map Tag O) (-> respo.schema/Component) (:generics O) (:features :state) (:open :decode)
         'comp-image $ %{} 'CodeEntry
           :doc "|按首个 ]( 的 Unicode 标量位置切开原始片段，保留空标签和完整 URL；不能用会丢弃空项的 split 再按固定下标解包。"
           :code $ quote $ defn comp-image (chunk)
@@ -452,6 +452,7 @@
           :schema $ quote $ Fn (Map Tag O)
             -> $ Option respo-md.util.core/ParserResult
             :generics O
+            :open :decode
         'render-inline $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn render-inline (text)
             -> (scan-inline text inline-token)
@@ -909,6 +910,7 @@
           :schema $ quote $ Fn Container Tag
             -> $ Option Dynamic
             :generics Container
+            :open :decode
           :tests $ []
             %{} 'TestEntry (:name |keeps-map-absence-and-falsey-payloads)
               :code $ quote $ let
@@ -1802,7 +1804,7 @@
                   .len $ split-lines new-text
                   , :incremental? false
           :examples $ []
-          :schema $ quote $ Fn String String (List CachedBlock) (-> ScanResult) (:generics CachedBlock)
+          :schema $ quote $ Fn String String (List CachedBlock) (-> ScanResult) (:generics CachedBlock) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |rejects-invalid-last-blocks)
             :code $ quote $ do
               assert= "|Invalid Markdown block" $ try
