@@ -4,7 +4,7 @@ Markdown 渲染与增量解析；Demo：<http://repo.respo-mvc.org/respo-markdow
 
 ## Calcit 0.52.0
 
-候选 0.9.13 配对正式 Calcit / `@calcit/procs` 0.52.0，沿用已发布的 Respo 0.20.2、UI 0.16.8、Router 0.12.20 和 JS-FFI 0.2.27；请统一安装依赖并重新生成 JS。Markdown 渲染和存档合同保持，正式 tag 发布后再升级。
+候选 0.9.13 配对正式 Calcit / `@calcit/procs` 0.52.0，沿用已发布的 Respo 0.20.3、UI 0.16.9、Router 0.12.21 和 JS-FFI 0.2.29；请统一安装依赖并重新生成 JS。Markdown 渲染和存档合同保持，正式 tag 发布后再升级。
 
 ## Calcit 0.51.0
 
