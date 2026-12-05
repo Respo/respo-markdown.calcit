@@ -2,6 +2,10 @@
 
 Markdown 渲染与增量解析；Demo：<http://repo.respo-mvc.org/respo-markdown/>。
 
+## Calcit 0.60.1
+
+候选 0.9.16 配对 Calcit / `@calcit/procs` 0.60.1、Respo 0.20.7、UI 0.16.12 和 JS-FFI 0.2.34。请重新安装依赖并生成 JS；现有 Markdown 渲染和存档合同保持。已发布的 0.9.15 使用 Calcit 0.58.2。
+
 ## Calcit 0.58.2
 
 候选 0.9.15 配对正式 Calcit / `@calcit/procs` 0.58.2、Respo 0.20.7、UI 0.16.12、Router 0.12.24 和 JS-FFI 0.2.34。请重新安装依赖并生成 JS；现有 Markdown 渲染和存档合同保持。异构解析结果与状态边界仍有 14 处未解决的动态类型。正式 tag 发布后再升级。
