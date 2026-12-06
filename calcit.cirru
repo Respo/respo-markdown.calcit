@@ -643,7 +643,7 @@
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             println "|Running mode:" $ if config/dev? |dev |release
-            if config/dev? $ load-console-formatter!
+            if config/dev? $ calcit.js/load-console-formatter!
             let
                 raw $ browser/storage-get $ .unwrap (get config/site :storage-key)
               match raw
@@ -1181,7 +1181,7 @@
               (:none) None
               (:some matched)
                 match
-                  js-nullish->option $ aget (contract/expect-object |RegExp.match matched) 0
+                  js-nullish->option $ calcit.js/aget (contract/expect-object |RegExp.match matched) 0
                   (:none) None
                   (:some value)
                     Some $ contract/expect-string |RegExp.capture value
@@ -1196,7 +1196,7 @@
               (:none) None
               (:some matched)
                 match
-                  js-nullish->option $ aget (contract/expect-object |RegExp.match matched) 1
+                  js-nullish->option $ calcit.js/aget (contract/expect-object |RegExp.match matched) 1
                   (:none) None
                   (:some value)
                     Some $ contract/expect-string |RegExp.capture value
@@ -1313,7 +1313,7 @@
           :examples $ []
           :schema $ quote $ Fn ScanResult ParseMode (-> ParserResult)
         'make-regexp $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn make-regexp (pattern flags) (new js/RegExp pattern flags)
+          :code $ quote $ defn make-regexp (pattern flags) (calcit.js/new js/RegExp pattern flags)
           :examples $ []
           :schema $ quote $ Fn String String (-> JsObject) (:features :js-ffi)
         'map-indexed-dynamic $ %{} 'CodeEntry (:doc |)
