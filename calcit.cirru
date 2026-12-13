@@ -282,16 +282,21 @@
                 blocks $ resolve-render-blocks text options
                 class-name $ match (get options :class-name)
                   (:some v)
-                    match (try-decode-map-as v String)
-                      (:ok s) (str-spaced |md-block s)
-                      (:err _) |md-block
+                    match (nil->option v)
+                      (:some present)
+                        str "|md-block " $ str present
+                      (:none) |md-block
                   (:none) |md-block
                 inline-style $ match (get options :style)
                   (:some v)
-                    match
-                      try-decode-map-as v $ Map Tag respo-ui.schema/InlineStyleValue
-                      (:ok m) m
-                      (:err _) ({})
+                    match (nil->option v)
+                      (:some present)
+                        match
+                          try-decode-map-as present $ Map Tag respo-ui.schema/InlineStyleValue
+                          (:ok m) m
+                          (:err _)
+                            raise $ str "|[Respo] expected :style to be a map, got: " $ format-to-lisp present
+                      (:none) ({})
                   (:none) ({})
               respo.core/keyed->
                 {} (:class-name class-name) (:style inline-style)

@@ -1,43 +1,48 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as c from "../js-out/calcit.core.mjs";
-import { comp_md, comp_md_block, resolve_blocks } from "../js-out/respo-md.comp.md.mjs";
+import { comp_md, comp_md_block, resolve_render_blocks } from "../js-out/respo-md.comp.md.mjs";
 import { make_string } from "../js-out/respo.render.html.mjs";
 import { BlockToken, DemoState, ParserResult, ScanResult, hydrate_demo_store, parse_markdown, parse_markdown_incremental, read_demo_state, scan_blocks, split_block, split_line, split_line_iter } from "../js-out/respo-md.util.core.mjs";
 import { escape_html } from "../js-out/respo-md.util.math.mjs";
 import { comp_container } from "../js-out/respo-md.comp.container.mjs";
-import { Op } from "../js-out/respo-md.schema.mjs";
+import { DemoStore, Op } from "../js-out/respo-md.schema.mjs";
+const toArr = (x) => (Array.isArray(x) ? x : x.toArray());
+const tagName = (t) => (typeof t === "symbol" ? t.description.replace(/^:/, "") : (t?.value ?? String(t)));
+const field = (obj, tag) => (typeof obj?.get === "function" ? obj.get(tag) : obj[tagName(tag)]);
+const enumTag = (e) => (typeof e?.tag === "string" ? e.tag : tagName(e?.tag));
+const enumFields = (e) => (Array.isArray(e?.fields) ? e.fields : e?.extra);
 const t = c.init_tags(["class-name"]);
 const render = (text, options = c._$n__$M_()) => make_string(comp_md(text, options));
 test("demo input handlers dispatch one states operation with the updated text", () => {
   const tags = c.init_tags(["states", "tree", "children", "node", "event", "input", "value", "text", "draft"]);
   const inputs = [];
   function visit(node) {
-    if (node.tag.value === "component") {
-      const tree = node.extra[0].get(tags.tree);
-      if (tree.tag.value === "some") visit(tree.extra[0]);
+    if (enumTag(node) === "component") {
+      const tree = field(enumFields(node)[0], tags.tree);
+      if (enumTag(tree) === "some") visit(enumFields(tree)[0]);
     } else {
-      const element = node.extra[0];
-      const handler = c.get(element.get(tags.event), tags.input);
-      if (handler.tag.value === "some") inputs.push(handler.extra[0]);
-      for (const pair of element.get(tags.children).toArray()) {
-        const child = pair.get(tags.node);
-        if (child.tag.value === "some") visit(child.extra[0]);
+      const element = enumFields(node)[0];
+      const handler = c.get(field(element, tags.event), tags.input);
+      if (enumTag(handler) === "some") inputs.push(enumFields(handler)[0]);
+      for (const pair of toArr(field(element, tags.children))) {
+        const child = field(pair, tags.node);
+        if (enumTag(child) === "some") visit(enumFields(child)[0]);
       }
     }
   }
-  const component = comp_container(c._$n__$M_(tags.states, c._$n__$M_()), null);
-  visit(c.option_$o_unwrap(component.get(tags.tree)));
+  const component = comp_container(c._$n__PCT__$M_(DemoStore, tags.states, c._$n__$M_()), null);
+  visit(c.option_$o_unwrap(field(component, tags.tree)));
   assert.equal(inputs.length, 2);
   inputs.forEach((handler, index) => {
     const calls = [];
-    handler(c._$n__$M_(tags.value, "编辑🐈"), (...args) => calls.push(args));
+    handler({ __struct: "respo.schema/RespoEvent", value: "编辑🐈" }, (...args) => calls.push(args));
     assert.equal(calls.length, 1);
     assert.equal(calls[0].length, 1);
     const operation = calls[0][0];
-    assert.equal(operation.tag, tags.states);
-    assert.equal(c.option_$o_unwrap(c.enum_definition(operation)), Op);
-    assert.equal(operation.extra[1].get(index === 0 ? tags.text : tags.draft), "编辑🐈");
+    assert.equal(enumTag(operation), "states");
+    assert.equal(operation.__enum, "respo-md.schema/Op");
+    assert.equal(field(enumFields(operation)[1], index === 0 ? tags.text : tags.draft), "编辑🐈");
   });
 });
 test("persisted demo text survives reload with a rebuilt nominal parser cache", () => {
@@ -46,9 +51,9 @@ test("persisted demo text survives reload with a rebuilt nominal parser cache", 
   const wire = c.parse_cirru_edn(c.format_cirru_edn(c._$n__$M_(tags.states, c._$n__$M_(tags.data, original))));
   const states = c.option_$o_unwrap(c.get(hydrate_demo_store(wire), tags.states));
   const restored = c.option_$o_unwrap(c.get(states, tags.data));
-  assert.equal(restored.get(tags.draft), "# restored");
-  assert.equal(restored.get(tags.text), "inline restored");
-  assert.equal(c.option_$o_unwrap(c.struct_definition(restored.get(tags["parse-result"]))), ParserResult);
+  assert.equal(field(restored, tags.draft), "# restored");
+  assert.equal(field(restored, tags.text), "inline restored");
+  assert.equal(field(restored, tags["parse-result"]).__struct, "respo-md.util.core/ParserResult");
 });
 test("public inline component spreads rendered nodes instead of passing a List as one child", () => {
   assert.ok(render("Fixture paragraph").includes("Fixture paragraph"));
@@ -63,30 +68,30 @@ test("inline emphasis, code and URL remain actual rendered nodes", () => {
 });
 test("named blocks preserve scanner content while legacy blocks remain anonymous", () => {
   const source = "# 标题 🐈\n\nText\n\n```js\ncode\n```\n\n$$\nx+y\n$$\n\n| a | b |\n|---|---|\n| x | y |";
-  const typed = scan_blocks(source).toArray();
-  const legacy = split_block(source).toArray();
-  const plain = (value) => value && typeof value.toArray === "function" ? value.toArray().map(plain) : value;
-  const shape = (blocks) => blocks.map((block) => [block.tag.value, plain(block.extra[0])]);
+  const typed = toArr(scan_blocks(source));
+  const legacy = toArr(split_block(source));
+  const plain = (value) => Array.isArray(value) ? value.map(plain) : (value && typeof value.toArray === "function" ? value.toArray().map(plain) : value);
+  const shape = (blocks) => blocks.map((block) => [enumTag(block), plain(enumFields(block)[0])]);
   assert.deepEqual(shape(typed), [
     ["text", ["# 标题 🐈"]], ["text", ["Text"]], ["code", ["js", "code"]],
     ["math", ["x+y"]], ["text", []], ["table", [["a", "b"], ["---", "---"], ["x", "y"]]],
   ]);
   assert.deepEqual(shape(typed), shape(legacy));
-  for (const block of typed) assert.equal(c.option_$o_unwrap(c.enum_definition(block)), BlockToken);
-  for (const block of legacy) assert.equal(c.enum_definition(block).tag.value, "none");
+  for (const block of typed) assert.equal(block.__enum, "respo-md.util.core/BlockToken");
+  for (const block of legacy) assert.equal(block.__enum, "AnonymousEnum");
 });
 
 test("low-level inline scanners keep anonymous tokens and reuse the supplied prefix", () => {
   const tags = c.init_tags(["text", "code", "emphasis", "none"]);
-  const tokens = split_line("hi **bold**").toArray();
-  assert.deepEqual(tokens.map(token => [token.tag, ...token.extra]), [[tags.text, "hi "], [tags.emphasis, "bold"]]);
-  for (const token of tokens) assert.equal(c.enum_definition(token).tag, tags.none);
+  const tokens = toArr(split_line("hi **bold**"));
+  assert.deepEqual(tokens.map(token => [enumTag(token), ...enumFields(token)]), [["text", "hi "], ["emphasis", "bold"]]);
+  for (const token of tokens) assert.equal(token.__enum, "AnonymousEnum");
   const prefix = c._$L_(tokens[0]);
-  const resumed = split_line_iter(prefix, "rest", "pre", tags.code).toArray();
+  const resumed = toArr(split_line_iter(prefix, "rest", "pre", tags.code));
   assert.equal(resumed[0], tokens[0]);
-  assert.equal(resumed[1].tag, tags.code);
-  assert.deepEqual(resumed[1].extra, ["prerest"]);
-  assert.equal(c.enum_definition(resumed[1]).tag, tags.none);
+  assert.equal(enumTag(resumed[1]), "code");
+  assert.deepEqual(enumFields(resumed[1]), ["prerest"]);
+  assert.equal(resumed[1].__enum, "AnonymousEnum");
 });
 test("class-name option and literal angle-bracket text are preserved", () => {
   const html = render("a < b", c._$n__$M_(t["class-name"], "inline-fixture"));
@@ -118,13 +123,13 @@ test("provided parser results are checked instead of replaced by absence default
   const tags = c.init_tags(["parse-result", "blocks", "reused-blocks", "reparsed-blocks", "scanned-lines", "incremental?"]);
   const source = "typed cache";
   const parsed = parse_markdown(source);
-  assert.equal(resolve_blocks("different source", c._$n__$M_(tags["parse-result"], parsed)), parsed.get(tags.blocks));
-  assert.equal(c._$e_(resolve_blocks(source, c._$n__$M_()), resolve_blocks(source, c._$n__$M_(tags["parse-result"], null))), true);
+  assert.equal(resolve_render_blocks("different source", c._$n__$M_(tags["parse-result"], parsed)), field(parsed, tags.blocks));
+  assert.equal(c._$e_(resolve_render_blocks(source, c._$n__$M_()), resolve_render_blocks(source, c._$n__$M_(tags["parse-result"], null))), true);
   for (const value of [false, 0, "", c._$L_()]) {
-    assert.throws(() => resolve_blocks(source, c._$n__$M_(tags["parse-result"], value)), {message: "Expected Markdown parser result Struct"});
+    assert.throws(() => resolve_render_blocks(source, c._$n__$M_(tags["parse-result"], value)), {message: "Expected Markdown parser result Struct"});
   }
   const wrong = c._$n__PCT__$M_(ScanResult, tags.blocks, c._$L_(), tags["reused-blocks"], 0, tags["reparsed-blocks"], 0, tags["scanned-lines"], 0, tags["incremental?"], false);
-  assert.throws(() => resolve_blocks(source, c._$n__$M_(tags["parse-result"], wrong)), {message: "Invalid Markdown parser result"});
+  assert.throws(() => resolve_render_blocks(source, c._$n__$M_(tags["parse-result"], wrong)), {message: "Invalid Markdown parser result"});
 });
 test("demo state validates required strings and rebuilds only its optional parser cache", () => {
   const tags = c.init_tags(["draft", "text", "parse-result", "blocks"]);
@@ -132,10 +137,10 @@ test("demo state validates required strings and rebuilds only its optional parse
     assert.throws(() => read_demo_state(value), {message: "Invalid Markdown demo draft/text"});
   }
   const rebuilt = read_demo_state(c._$n__$M_(tags.draft, "", tags.text, "", tags["parse-result"], 0));
-  assert.equal(rebuilt.get(tags.draft), "");
-  assert.equal(rebuilt.get(tags.text), "");
-  assert.equal(c.option_$o_unwrap(c.struct_definition(rebuilt.get(tags["parse-result"]))), ParserResult);
-  assert.equal(c._$e_(rebuilt.get(tags["parse-result"]).get(tags.blocks), parse_markdown("").get(tags.blocks)), true);
+  assert.equal(field(rebuilt, tags.draft), "");
+  assert.equal(field(rebuilt, tags.text), "");
+  assert.equal(field(rebuilt, tags["parse-result"]).__struct, "respo-md.util.core/ParserResult");
+  assert.equal(c._$e_(field(field(rebuilt, tags["parse-result"]), tags.blocks), field(parse_markdown(""), tags.blocks)), true);
 });
 test("repeated cached rendering preserves Unicode text and valid children", () => {
   const source = "笔记 **内容**";
