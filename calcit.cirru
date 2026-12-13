@@ -21,17 +21,19 @@
         'comp-container $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-container (store highlighter)
             let
-                states $ .unwrap-or (respo-md.schema/read-field store :states) ({})
-                cursor $ decode-map-as
-                  match (respo-md.schema/read-field states :cursor)
-                    (:some v)
-                      match (try-decode-map-as v Nil)
-                        (:ok _) ([])
-                        (:err _) v
-                    (:none) ([])
-                  List respo.schema/CoordKey
-                state $ match (respo-md.schema/read-field states :data)
-                  (:some v) (respo-md.util.core/read-demo-state v)
+                states $ :states store
+                cursor $ match (get states :cursor)
+                  (:some v)
+                    match
+                      try-decode-map-as v $ List respo.schema/CoordKey
+                      (:ok c) c
+                      (:err _) ([])
+                  (:none) ([])
+                state $ match (get states :data)
+                  (:some v)
+                    match (try-decode-map-as v respo-md.util.core/DemoState)
+                      (:ok ds) ds
+                      (:err _) (respo-md.util.core/read-demo-state v)
                   (:none) (respo-md.util.core/read-demo-state nil)
               div
                 {} (:class-name css/global)
@@ -87,11 +89,10 @@
                         :parse-result $ :parse-result state
                 space-y 200
           :examples $ []
-          :schema $ quote $ Fn (Map K V)
+          :schema $ quote $ Fn respo-md.schema/DemoStore
             Fn String String $ -> String
             -> respo.schema/Component
-            :generics K V
-            :features :state
+            :features :js-ffi :state
         'initial-state $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def initial-state (respo-md.util.core/read-demo-state nil)
           :examples $ []
@@ -259,17 +260,26 @@
                   (:none) ({})
                 , & inner
           :examples $ []
-          :schema $ quote $ Fn String (Map Tag V) (-> respo.schema/Component) (:generics V) (:features :state)
+          :schema $ quote $ Fn String (Map Tag V) (-> respo.schema/Component) (:generics V) (:features :state) (:open :cache)
         'comp-md-block $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-md-block (text options)
             let
                 blocks $ resolve-render-blocks text options
-                class-name $ match (respo-md.schema/read-field options :class-name)
-                  (:some v) (str-spaced |md-block v)
+                class-name $ match (get options :class-name)
+                  (:some v)
+                    match (try-decode-map-as v String)
+                      (:ok s) (str-spaced |md-block s)
+                      (:err _) |md-block
                   (:none) |md-block
+                inline-style $ match (get options :style)
+                  (:some v)
+                    match
+                      try-decode-map-as v $ Map Tag respo-ui.schema/InlineStyleValue
+                      (:ok m) m
+                      (:err _) ({})
+                  (:none) ({})
               respo.core/keyed->
-                {} (:class-name class-name)
-                  :style $ .unwrap-or (respo-md.schema/read-field options :style) ({})
+                {} (:class-name class-name) (:style inline-style)
                 -> blocks $ respo-md.util.core/map-indexed-dynamic $ fn (idx block)
                   hint-fn $ Fn Number BlockToken $ -> respo.schema/ChildPair
                   match block
@@ -282,7 +292,7 @@
                     (:table lines)
                       respo.core/keyed-element idx $ comp-table-block lines
           :examples $ []
-          :schema $ quote $ Fn String (Map Tag O) (-> respo.schema/Component) (:generics O) (:features :state)
+          :schema $ quote $ Fn String (Map Tag O) (-> respo.schema/Component) (:generics O) (:features :js-ffi :state)
         'comp-table-block $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-table-block (lines)
             let
@@ -491,12 +501,12 @@
           :code $ quote $ defn resolve-render-blocks (text options)
             match (read-parser-result options)
               (:none) (scan-blocks text)
-              (:some result)
-                map (:blocks result) decode-render-block
+              (:some result) (:blocks result)
           :examples $ []
           :schema $ quote $ Fn String (Map Tag O)
             -> $ List BlockToken
             :generics O
+            :features :js-ffi
         'style-blockquote $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstyle style-blockquote
             {} $ |& $ {}
@@ -628,13 +638,13 @@
         '*store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defref *store schema/store
           :examples $ []
-          :schema $ quote $ Ref (Map Dynamic Dynamic)
+          :schema $ quote $ Ref schema/DemoStore
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (op)
             reset! *store $ next-store-of op
             , &unit
           :examples $ []
-          :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :state)
+          :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
         'highligher $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn highligher (code lang)
             str |<code> (respo-md.util.math/escape-html code) |</code>
@@ -648,18 +658,14 @@
                 raw $ browser/storage-get $ .unwrap (get config/site :storage-key)
               match raw
                 (:some value)
-                  let
-                      restored $ parse-cirru-edn value
-                    match
-                      try-decode-map-as restored $ Map Dynamic Dynamic
-                      (:ok parsed)
-                        dispatch! $ schema/Op :hydrate-storage parsed
-                      (:err _) (raise "|Invalid Markdown storage payload")
+                  match (edn:parse value)
+                    (:ok parsed)
+                      dispatch! $ schema/Op :hydrate-storage parsed
+                    (:err _) (raise "|Invalid Markdown storage payload")
                 (:none) &unit
             render-app!
             add-watch! *store :changes $ fn (store prev) (render-app!)
-              hint-fn $ {} (:kind :fn) (:return 'Unit)
-                :args $ [] 'Map 'Map
+              hint-fn $ Fn schema/DemoStore schema/DemoStore $ -> Unit
             browser/add-event-listener! |beforeunload $ fn (event) (persist-storage!)
             browser/add-event-listener! |visibilitychange $ fn (event)
               match (browser/visibility-state)
@@ -681,15 +687,15 @@
           :code $ quote $ defn next-store-of (op)
             match op
               (:states cursor state)
-                assoc @*store :states $ respo.cursor/update-state-tree
-                  .unwrap-or (get @*store :states) ({})
-                  , cursor state
+                let
+                    next-states $ decode-map-as
+                      respo.cursor/update-state-tree (:states @*store) cursor state
+                      Map respo.schema/CoordKey schema/StateNode
+                  .assoc @*store :states next-states
               (:hydrate-storage store) (respo-md.util.core/hydrate-demo-store store)
               _ $ do (eprintln "|unknown op:" op) @*store
           :examples $ []
-          :schema $ quote $ Fn schema/Op
-            -> $ Map Dynamic Dynamic
-            :features :io :state
+          :schema $ quote $ Fn schema/Op (-> schema/DemoStore) (:features :io :js-ffi :state)
         'persist-storage! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn persist-storage! ()
             println "|Saved at" $ :iso $ shared/date-now-snapshot
@@ -703,8 +709,7 @@
             if (js-nullish? build-errors)
               do (remove-watch! *store :changes) (clear-cache!)
                 add-watch! *store :changes $ fn (reel prev) (render-app!)
-                  hint-fn $ {} (:kind :fn) (:return 'Unit)
-                    :args $ [] 'Map 'Map
+                  hint-fn $ Fn schema/DemoStore schema/DemoStore $ -> Unit
                 render-app!
                 hud! |ok~ |Ok
               hud! |error build-errors
@@ -760,8 +765,8 @@
                 resolve-render-blocks sample $ {}
                 resolve-render-blocks sample $ {} $ :parse-result cached
             let
-                cached $ assoc (parse-markdown |) :blocks $ []
-                  :: :math $ [] nil 1
+                decoded $ respo-md.comp.md/decode-render-block $ :: :math ([] nil 1)
+                cached $ assoc (parse-markdown |) :blocks $ [] decoded
               assert-perf |legacy-math-cache-stringification $ =
                 [] $ respo-md.util.core/BlockToken :math $ [] | |1
                 resolve-render-blocks | $ {} $ :parse-result cached
@@ -851,34 +856,36 @@
                 absent $ respo-md.util.core/split-block-incremental |x |xy $ []
                 present-nil $ respo-md.util.core/split-block-incremental |x |xy $ [] nil
                 empty-lines $ respo-md.util.core/split-block-incremental |x |xy $ []
-                  :: :text $ []
+                  respo-md.util.core/BlockToken :text $ []
               assert= true $ :incremental? absent
               assert= 0 $ :reused-blocks absent
-              assert= (respo-md.util.core/split-block |y) (:blocks absent)
+              assert= (respo-md.util.core/scan-blocks |y) (:blocks absent)
               assert= false $ :incremental? present-nil
-              assert= (respo-md.util.core/split-block |xy) (:blocks present-nil)
-              assert= "|Invalid Markdown text block lines" $ try
-                respo-md.util.core/split-block-incremental |x |xy $ [] $ :: :text
-                fn (error) error
-              assert= (respo-md.util.core/split-block |y) (:blocks empty-lines)
+              assert= (respo-md.util.core/scan-blocks |xy) (:blocks present-nil)
+              match
+                try-js $ respo-md.util.core/split-block-incremental |x |xy $ [] (:: :text)
+                (:err error) (assert= "|Invalid Markdown text block lines" error)
+                (:ok _)
+                  raise "|Expected Invalid Markdown text block lines error"
+              assert= (respo-md.util.core/scan-blocks |y) (:blocks empty-lines)
             let
                 before "|第一段🐈\n\n"
                 after $ str before |tail
-                prefix $ respo-md.util.core/split-block before
+                prefix $ respo-md.util.core/scan-blocks before
                 result $ respo-md.util.core/split-block-incremental before after prefix
               assert= true $ :incremental? result
               assert= (.len prefix) (:reused-blocks result)
               assert= true $ identical?
                 .unwrap $ first prefix
                 .unwrap $ first $ :blocks result
-              assert= (respo-md.util.core/split-block after) (:blocks result)
+              assert= (respo-md.util.core/scan-blocks after) (:blocks result)
             let
                 before "|原文🐈"
                 after "|改写🐈"
-                result $ respo-md.util.core/split-block-incremental before after $ respo-md.util.core/split-block before
+                result $ respo-md.util.core/split-block-incremental before after $ respo-md.util.core/scan-blocks before
               assert= false $ :incremental? result
               assert= 0 $ :reused-blocks result
-              assert= (respo-md.util.core/split-block after) (:blocks result)
+              assert= (respo-md.util.core/scan-blocks after) (:blocks result)
             , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi)
@@ -892,24 +899,40 @@
             respo-md.comp.md :refer $ resolve-render-blocks
     'respo-md.schema $ %{} 'FileEntry
       :defs $ {}
+        'DemoStore $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defstruct DemoStore
+            :states $ Map respo.schema/CoordKey StateNode
+          :examples $ []
+          :schema $ quote StructDef
         'Op $ %{} 'CodeEntry
           :doc "|Dispatch Op of the demo app, bound to the :dispatch-op type slot."
           :code $ quote $ defenum Op
             :states (List respo.schema/CoordKey) respo-md.util.core/DemoState
-            :hydrate-storage $ Map Dynamic Dynamic
+            :hydrate-storage EdnValue
           :examples $ []
           :schema $ quote EnumDef
+        'StateNode $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion StateNode respo-md.util.core/DemoState (List respo.schema/CoordKey) (Map respo.schema/CoordKey StateNode)
+          :examples $ []
+          :schema $ quote UnionDef
         'read-field $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-field (value field)
-            cond
-                struct? value
-                get (&struct:to-map value) field
-              (map? value) (get value field)
-              true $ raise "|[Markdown] expected Struct or Map"
+            match (try-struct->map value)
+              (:some m) (get m field)
+              (:none)
+                match
+                  try-decode-map-as value $ Map Tag Dynamic
+                  (:ok m) (get m field)
+                  (:err _)
+                    match
+                      try-decode-map-as value $ Map Dynamic Dynamic
+                      (:ok m) (get m field)
+                      (:err _) (raise "|[Markdown] expected Struct or Map")
           :examples $ []
           :schema $ quote $ Fn Container Tag
             -> $ Option Dynamic
             :generics Container
+            :features :js-ffi
             :open :decode
           :tests $ []
             %{} 'TestEntry (:name |keeps-map-absence-and-falsey-payloads)
@@ -923,7 +946,7 @@
               :tags $ #{} :option-migration :unit
             %{} 'TestEntry (:name |keeps-nominal-fields-and-open-members)
               :code $ quote $ let
-                  blocks $ [] nil false 0 |
+                  blocks $ [] $ respo-md.util.core/BlockToken :text ([] |a)
                   value $ respo-md.util.core/ScanResult :blocks blocks :reused-blocks 0 :reparsed-blocks 0 :scanned-lines 0 :incremental? false
                 assert= true $ identical? blocks $ .unwrap-or (read-field value :blocks) ([])
                 assert= (Some false) (read-field value :incremental?)
@@ -946,9 +969,9 @@
               :tags $ #{} :option-migration :unit
         'store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def store
-            {} $ :states $ {}
+            DemoStore :states $ {}
           :examples $ []
-          :schema $ quote $ Map Tag (Map Dynamic Dynamic)
+          :schema $ quote DemoStore
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns respo-md.schema
     'respo-md.test $ %{} 'FileEntry
@@ -1108,7 +1131,7 @@
         'ParserResult $ %{} 'CodeEntry
           :doc "|Typed public result shared by the incremental parser and Markdown components."
           :code $ quote $ defstruct ParserResult
-            :blocks $ List Dynamic
+            :blocks $ List BlockToken
             :reused-blocks Number
             :reparsed-blocks Number
             :scanned-lines Number
@@ -1118,7 +1141,7 @@
           :schema $ quote StructDef
         'ScanResult $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct ScanResult
-            :blocks $ List Dynamic
+            :blocks $ List BlockToken
             :reused-blocks Number
             :reparsed-blocks Number
             :scanned-lines Number
@@ -1143,6 +1166,7 @@
           :examples $ []
           :schema $ quote $ Fn (List Dynamic) (List Dynamic)
             -> $ List Dynamic
+            :open :decode
           :tests $ []
             %{} 'TestEntry (:name |appends-values)
               :code $ quote $ assert= ([] 1 2)
@@ -1254,32 +1278,34 @@
           :examples $ []
           :schema $ quote $ Fn String (-> InlineStar) (:features :js-ffi)
         'hydrate-demo-store $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn hydrate-demo-store (store)
+          :code $ quote $ defn hydrate-demo-store (raw-store)
             let
-                states $ match (respo-md.schema/read-field store :states)
+                store-map $ match
+                  try-decode-map-as raw-store $ Map Tag Dynamic
+                  (:ok m) m
+                  (:err _) (raise "|Invalid Markdown storage payload")
+                states $ match (get store-map :states)
                   (:some raw)
                     match (try-decode-map-as raw Nil)
                       (:ok _) ({})
                       (:err _)
                         match
-                          try-decode-map-as raw $ Map Dynamic Dynamic
+                          try-decode-map-as raw $ Map Tag Dynamic
                           (:ok m) m
                           (:err _) (raise "|[Markdown] expected Struct or Map")
                   (:none) ({})
-                restored $ match (respo-md.schema/read-field states :data)
+                restored $ match (get states :data)
                   (:some data)
                     match (try-decode-map-as data Nil)
                       (:ok _) (read-demo-state nil)
-                      (:err _)
-                        read-demo-state $ {}
-                          :draft $ .unwrap-or (respo-md.schema/read-field data :draft) false
-                          :text $ .unwrap-or (respo-md.schema/read-field data :text) false
+                      (:err _) (read-demo-state data)
                   (:none) (read-demo-state nil)
-              assoc store :states $ assoc states :data restored
+                next-states $ decode-map-as
+                  {} $ :data restored
+                  Map respo.schema/CoordKey respo-md.schema/StateNode
+              respo-md.schema/DemoStore :states next-states
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic Value)
-            -> $ Map Dynamic Dynamic
-            :generics Value
+          :schema $ quote $ Fn EdnValue (-> respo-md.schema/DemoStore) (:features :js-ffi) (:open :decode)
         'ignore-inline-star? $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn ignore-inline-star? (left)
             if (&= left |) true $ =
@@ -1403,13 +1429,13 @@
           :doc "|Creates a parser result suitable for passing to comp-md-block via options :parse-result."
           :code $ quote $ defn parse-markdown (text)
             let
-                blocks $ split-block text
+                blocks $ scan-blocks text
                 raw $ ScanResult :blocks blocks :reused-blocks 0 :reparsed-blocks (.len blocks) :scanned-lines
                   .len $ split-lines text
                   , :incremental? false
               make-parser-result raw $ ParseMode :full
           :examples $ []
-          :schema $ quote $ Fn String (-> ParserResult)
+          :schema $ quote $ Fn String (-> ParserResult) (:features :js-ffi)
         'parse-markdown-incremental $ %{} 'CodeEntry
           :doc "|Continues a parser result and returns only the changed suffix statistics."
           :code $ quote $ defn parse-markdown-incremental (old-text new-text old-result)
@@ -1419,7 +1445,7 @@
                     not $ empty? old-text
                     empty? $ :blocks old-result
                   let
-                      next-blocks $ split-block new-text
+                      next-blocks $ scan-blocks new-text
                     ScanResult :blocks next-blocks :reused-blocks 0 :reparsed-blocks (.len next-blocks) :scanned-lines
                       .len $ split-lines new-text
                       , :incremental? false
@@ -1429,7 +1455,7 @@
                   ParseMode :fallback
               make-parser-result raw mode
           :examples $ []
-          :schema $ quote $ Fn String String ParserResult (-> ParserResult)
+          :schema $ quote $ Fn String String ParserResult (-> ParserResult) (:features :js-ffi)
         'pattern-indented-code $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def pattern-indented-code (respo-md.util.core/make-regexp "|^(\\s+)```" |)
           :examples $ []
@@ -1473,20 +1499,34 @@
                 DemoState :draft | :text | :parse-result $ parse-markdown |
               (:err _)
                 let
-                    draft-raw $ .unwrap-or (respo-md.schema/read-field value :draft) false
-                    text-raw $ .unwrap-or (respo-md.schema/read-field value :text) false
-                    result-raw $ .unwrap-or (respo-md.schema/read-field value :parse-result) false
-                  match
-                    try-decode-map-as ([] draft-raw text-raw) (Tuple String String)
-                    (:ok pair)
-                      let[] (draft text) pair $ let
-                          parsed $ match (try-decode-map-as result-raw ParserResult)
-                            (:ok res) res
-                            (:err _) (parse-markdown draft)
-                        DemoState :draft draft :text text :parse-result parsed
-                    (:err _) (raise "|Invalid Markdown demo draft/text")
+                    obj $ match (try-struct->map value)
+                      (:some m) m
+                      (:none)
+                        match
+                          try-decode-map-as value $ Map Tag Dynamic
+                          (:ok m) m
+                          (:err _) (raise "|[Markdown] expected Struct or Map")
+                    draft $ match (get obj :draft)
+                      (:some v)
+                        match (try-decode-map-as v String)
+                          (:ok s) s
+                          (:err _) (raise "|Invalid Markdown demo draft/text")
+                      (:none) (raise "|Invalid Markdown demo draft/text")
+                    text $ match (get obj :text)
+                      (:some v)
+                        match (try-decode-map-as v String)
+                          (:ok s) s
+                          (:err _) (raise "|Invalid Markdown demo draft/text")
+                      (:none) (raise "|Invalid Markdown demo draft/text")
+                    parsed $ match (get obj :parse-result)
+                      (:some v)
+                        match (try-decode-map-as v ParserResult)
+                          (:ok res) res
+                          (:err _) (parse-markdown draft)
+                      (:none) (parse-markdown draft)
+                  DemoState :draft draft :text text :parse-result parsed
           :examples $ []
-          :schema $ quote $ Fn T (-> DemoState) (:generics T)
+          :schema $ quote $ Fn T (-> DemoState) (:generics T) (:features :js-ffi) (:open :decode)
         'scan-block-iter $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn scan-block-iter (emit lines acc buffer mode)
             if (empty? lines)
@@ -1785,26 +1825,30 @@
                   let
                       prefix-blocks $ &list:slice old-blocks 0 $ dec block-count
                       tail-text $ str tail-source appended
-                      next-blocks $ split-block tail-text
-                    ScanResult :blocks (append-blocks prefix-blocks next-blocks) :reused-blocks (dec block-count) :reparsed-blocks (.len next-blocks) :scanned-lines
-                      .len $ split-lines tail-text
-                      , :incremental? true
+                      next-blocks $ scan-blocks tail-text
+                    ScanResult :blocks
+                      decode-map-as (append-blocks prefix-blocks next-blocks) (List BlockToken)
+                      , :reused-blocks (dec block-count) :reparsed-blocks (.len next-blocks) :scanned-lines
+                        .len $ split-lines tail-text
+                        , :incremental? true
                   let
-                      next-blocks $ split-block appended
+                      next-blocks $ scan-blocks appended
                     if (not tail-safe?)
                       let
-                          full-blocks $ split-block new-text
+                          full-blocks $ scan-blocks new-text
                         ScanResult :blocks full-blocks :reused-blocks 0 :reparsed-blocks (.len full-blocks) :scanned-lines
                           .len $ split-lines new-text
                           , :incremental? false
-                      ScanResult :blocks (append-blocks old-blocks next-blocks) :reused-blocks (.len old-blocks) :reparsed-blocks (.len next-blocks) :scanned-lines (.len appended-lines) :incremental? true
+                      ScanResult :blocks
+                        decode-map-as (append-blocks old-blocks next-blocks) (List BlockToken)
+                        , :reused-blocks (.len old-blocks) :reparsed-blocks (.len next-blocks) :scanned-lines (.len appended-lines) :incremental? true
               let
-                  next-blocks $ split-block new-text
+                  next-blocks $ scan-blocks new-text
                 ScanResult :blocks next-blocks :reused-blocks 0 :reparsed-blocks (.len next-blocks) :scanned-lines
                   .len $ split-lines new-text
                   , :incremental? false
           :examples $ []
-          :schema $ quote $ Fn String String (List CachedBlock) (-> ScanResult) (:generics CachedBlock) (:open :decode)
+          :schema $ quote $ Fn String String (List CachedBlock) (-> ScanResult) (:generics CachedBlock) (:features :js-ffi) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |rejects-invalid-last-blocks)
             :code $ quote $ do
               assert= "|Invalid Markdown block" $ try
