@@ -60,8 +60,14 @@
                       :value $ :text state
                       :placeholder "|text inline"
                       :on-input $ fn (e d!)
+                        hint-fn $ Fn respo.schema/RespoEvent
+                          Fn respo-md.schema/Op (-> Unit) (:features :io :state)
+                          -> Unit
+                          :features :io :state
                         d! $ respo-md.schema/Op :states cursor $ respo-md.util.core/DemoState :draft (:draft state) :text
-                          str $ .unwrap-or (respo-md.schema/read-field e :value) |
+                          if
+                            js-nullish? $ :value e
+                            , | $ str $ :value e
                           , :parse-result (:parse-result state)
                   div ({})
                     comp-md (:text state) ({})
@@ -77,9 +83,14 @@
                       :class-name $ str-spaced css/textarea css/font-code!
                       :style $ {} (:height |100%) (:width |100%) (:font-size 13)
                       :on-input $ fn (e d!)
-                        ; println |Editing: state $ :value e
+                        hint-fn $ Fn respo.schema/RespoEvent
+                          Fn respo-md.schema/Op (-> Unit) (:features :io :state)
+                          -> Unit
+                          :features :io :state
                         let
-                            next-draft $ str $ .unwrap-or (respo-md.schema/read-field e :value) |
+                            next-draft $ if
+                              js-nullish? $ :value e
+                              , | $ str (:value e)
                           d! $ respo-md.schema/Op :states cursor $ update-draft-state state next-draft
                   div
                     {} (:class-name css/flex)
@@ -109,10 +120,18 @@
             respo.core :refer $ defcomp <> div span textarea input a img
     'respo-md.comp.md $ %{} 'FileEntry
       :defs $ {}
+        'as-child-node $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn as-child-node (node) node
+          :examples $ []
+          :schema $ quote $ Fn respo.schema/ChildNode (-> respo.schema/ChildNode)
         'blockquote $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn blockquote (props & children) (create-element :blockquote props & children)
           :examples $ []
-          :schema $ quote $ Fn PropsInput (& Dynamic) (-> respo.schema/Element) (:generics PropsInput) (:features :js-ffi)
+          :schema $ quote $ Fn PropsInput
+            & $ JsNullish respo.schema/ChildNode
+            -> respo.schema/Element
+            :generics PropsInput
+            :features :js-ffi
         'comp-code-block $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-code-block (indented-lines options)
             let
@@ -140,7 +159,7 @@
                       &str:slice line $ .len indentation
                       , line
                   .join-string &newline
-                highlight-fn $ match (respo-md.schema/read-field options :highlight)
+                highlight-fn $ match (get options :highlight)
                   (:some f)
                     match (try-decode-map-as f Nil)
                       (:ok _) None
@@ -149,19 +168,18 @@
                 indented? $ &> indented 0
                 code-block $ match highlight-fn
                   (:none)
-                    if (&= lang |cirru)
+                    as-child-node $ if (&= lang |cirru)
                       respo.core/memo-comp-by ([] :cirru content) comp-cirru-snippet content $ Some $ respo-ui.schema/PresentationOptions :class-name
                         Some $ if indented? (str-spaced |md-code-block style-code-block css/expand) (str-spaced |md-code-block style-code-block)
                       respo.core/memo-comp-by ([] :snippet content) comp-snippet content $ Some $ respo-ui.schema/PresentationOptions :class-name
                         Some $ if indented? (str-spaced |md-code-block style-code-block css/expand) (str-spaced |md-code-block style-code-block)
                   (:some f)
                     if (fn? f)
-                      div
+                      as-child-node $ div
                         {} $ :class-name $ if indented? (str-spaced css/row respo-ui.comp/css-snippet |md-code-block style-code-block css/expand) (str-spaced css/row respo-ui.comp/css-snippet |md-code-block style-code-block)
                         pre $ {} (:class-name css/expand)
-                          :innerHTML $ highlight-code content lang $ fn (code language)
-                            hint-fn $ Fn String String $ -> Dynamic
-                            f code language
+                          :innerHTML $ highlight-code content lang $ js-cast f
+                            Fn String String $ -> JsValue
                         span
                           {} $ :class-name respo-ui.comp/style-copy-wrapper
                           respo-ui.comp/comp-copy content None
@@ -174,7 +192,7 @@
                   , code-block
                 , code-block
           :examples $ []
-          :schema $ quote $ Fn (List respo-md.util.core/CodeLine) (Map Tag O) (-> respo.schema/Component) (:generics O) (:features :state) (:open :decode)
+          :schema $ quote $ Fn (List respo-md.util.core/CodeLine) (Map Tag O) (-> respo.schema/Component) (:generics O) (:features :js-ffi :state) (:open :decode)
         'comp-image $ %{} 'CodeEntry
           :doc "|按首个 ]( 的 Unicode 标量位置切开原始片段，保留空标签和完整 URL；不能用会丢弃空项的 split 再按固定下标解包。"
           :code $ quote $ defn comp-image (chunk)
@@ -249,10 +267,7 @@
         'comp-md $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-md (text options)
             let
-                inner $ match
-                  try-decode-map-as (respo.core/memo-value-by text render-inline text) (List Dynamic)
-                  (:ok children) (map children respo.util.detect/as-element)
-                  (:err message) (raise message)
+                inner $ render-inline text
               div
                 match (get options :class-name)
                   (:some class-name)
@@ -447,7 +462,7 @@
           :schema $ quote $ Fn Tag String (-> InlineToken)
         'read-parser-result $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-parser-result (options)
-            match (respo-md.schema/read-field options :parse-result)
+            match (get options :parse-result)
               (:some raw)
                 match (try-decode-map-as raw Nil)
                   (:ok _) None
@@ -497,6 +512,7 @@
           :schema $ quote $ Fn String (Map Tag O)
             -> $ List Dynamic
             :generics O
+            :open :decode
         'resolve-render-blocks $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn resolve-render-blocks (text options)
             match (read-parser-result options)
@@ -699,21 +715,36 @@
         'persist-storage! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn persist-storage! ()
             println "|Saved at" $ :iso $ shared/date-now-snapshot
-            browser/storage-set!
-              .unwrap $ get config/site :storage-key
-              format-cirru-edn @*store
+            let
+                wire-data $ match
+                  get (:states @*store) :data
+                  (:some node)
+                    let
+                        s $ respo-md.util.core/read-demo-state node
+                      {}
+                        :draft $ :draft s
+                        :text $ :text s
+                  (:none) ({})
+                payload $ {} $ :states
+                  {} $ :data wire-data
+              browser/storage-set!
+                .unwrap $ get config/site :storage-key
+                format-cirru-edn payload
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
-            if (js-nullish? build-errors)
-              do (remove-watch! *store :changes) (clear-cache!)
-                add-watch! *store :changes $ fn (reel prev) (render-app!)
-                  hint-fn $ Fn schema/DemoStore schema/DemoStore $ -> Unit
-                render-app!
-                hud! |ok~ |Ok
-              hud! |error build-errors
-            , &unit
+            let
+                call-hud! $ js-cast hud! $ Fn String String (-> Unit)
+              if (js-nullish? build-errors)
+                do (remove-watch! *store :changes) (clear-cache!)
+                  add-watch! *store :changes $ fn (reel prev)
+                    hint-fn $ Fn schema/DemoStore schema/DemoStore $ -> Unit
+                    render-app!
+                  render-app!
+                  call-hud! |ok~ |Ok
+                call-hud! |error $ str build-errors
+              , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'render-app! $ %{} 'CodeEntry (:doc |)
@@ -1198,7 +1229,7 @@
               (:ok _) b
               (:err _) a
           :examples $ []
-          :schema $ quote $ Fn Value Fallback (-> Dynamic) (:generics Value Fallback)
+          :schema $ quote $ Fn Value Fallback (-> Dynamic) (:generics Value Fallback) (:open :decode)
         'get0 $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn get0 (xs)
             match (js-nullish->option xs)
@@ -1344,13 +1375,11 @@
           :schema $ quote $ Fn String String (-> JsObject) (:features :js-ffi)
         'map-indexed-dynamic $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn map-indexed-dynamic (xs f)
-            loop
-                i 0
-                acc $ []
-              if
-                >= i $ &list:count xs
-                , acc $ recur (inc i)
-                  &list:append acc $ f i $ &list:nth xs i
+            map
+              range $ &list:count xs
+              fn (i)
+                hint-fn $ Fn Number $ -> U
+                f i $ &list:nth xs i
           :examples $ []
           :schema $ quote $ Fn (List T)
             Fn Number T $ -> U
@@ -1425,6 +1454,40 @@
                 js-present? $ .!match trimmed peek-math-block-single-line
           :examples $ []
           :schema $ quote $ Fn String (-> Bool) (:features :js-ffi)
+        'normalize-block-token $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn normalize-block-token (block)
+            match (try-decode-map-as block BlockToken)
+              (:ok token) token
+              (:err _)
+                if (enum? block)
+                  if
+                    = block $ :: :text
+                    raise "|Invalid Markdown text block lines"
+                    match block
+                      (:text lines)
+                        match
+                          try-decode-map-as lines $ List String
+                          (:ok xs) (BlockToken :text xs)
+                          (:err _) (raise "|Invalid Markdown text block lines")
+                      (:code lines)
+                        match
+                          try-decode-map-as lines $ List CodeLine
+                          (:ok xs) (BlockToken :code xs)
+                          (:err _) (raise "|Invalid Markdown code block lines")
+                      (:math lines)
+                        match
+                          try-decode-map-as lines $ List String
+                          (:ok xs) (BlockToken :math xs)
+                          (:err _) (raise "|Invalid Markdown math block lines")
+                      (:table lines)
+                        match
+                          try-decode-map-as lines $ List $ List String
+                          (:ok xs) (BlockToken :table xs)
+                          (:err _) (raise "|Invalid Markdown table block lines")
+                      _ $ raise "|Invalid Markdown block"
+                  raise "|Invalid Markdown block"
+          :examples $ []
+          :schema $ quote $ Fn CachedBlock (-> BlockToken) (:generics CachedBlock) (:open :decode)
         'parse-markdown $ %{} 'CodeEntry
           :doc "|Creates a parser result suitable for passing to comp-md-block via options :parse-result."
           :code $ quote $ defn parse-markdown (text)
@@ -1776,39 +1839,34 @@
         'split-block-incremental $ %{} 'CodeEntry
           :doc "|Parses only appended lines when the new source has the old source as a prefix; returns reuse statistics for benchmarks."
           :code $ quote $ defn split-block-incremental (old-text new-text old-blocks)
-            if (starts-with? new-text old-text)
+            if
+              and (starts-with? new-text old-text)
+                not $ match (last old-blocks)
+                  (:some b)
+                    match (try-decode-map-as b Nil)
+                      (:ok _) true
+                      (:err _) false
+                  (:none) false
               let
+                  normalized-old $ map old-blocks normalize-block-token
                   appended $ &str:slice new-text $ .len old-text
                   appended-lines $ split-lines appended
-                  block-count $ .len old-blocks
-                  last-block $ last old-blocks
+                  block-count $ .len normalized-old
+                  last-block $ last normalized-old
                   last-mode $ match last-block
                     (:none) :unknown
                     (:some block)
-                      if (enum? block)
-                        let
-                            mode $ &enum:nth block 0
-                          match (try-decode-map-as mode Tag)
-                            (:ok t) t
-                            (:err _) (raise "|Invalid Markdown block tag")
-                        match (try-decode-map-as block Nil)
-                          (:ok _) :unknown
-                          (:err _) (raise "|Invalid Markdown block")
-                  last-text $ if (= last-mode :text)
-                    let
-                        last-lines $ match last-block
-                          (:none) (raise "|Missing Markdown text block")
-                          (:some block)
-                            match
-                              if (enum? block) (get block 1) (raise "|Missing Markdown text block")
-                              (:none) (raise "|Invalid Markdown text block lines")
-                              (:some value)
-                                match
-                                  try-decode-map-as value $ List Dynamic
-                                  (:ok lines) lines
-                                  (:err _) (raise "|Invalid Markdown text block lines")
-                      respo-md.util.core/join-strings-dynamic last-lines &newline
-                    , |
+                      match block
+                        (:text _) :text
+                        (:code _) :code
+                        (:math _) :math
+                        (:table _) :table
+                  last-text $ match last-block
+                    (:some block)
+                      match block
+                        (:text lines) (.join-string lines &newline)
+                        _ |
+                    (:none) |
                   tail-source $ cond
                       ends-with? old-text "|\n\n"
                       str last-text "|\n\n"
@@ -1823,14 +1881,12 @@
                     = last-mode :text
                     , tail-safe?
                   let
-                      prefix-blocks $ &list:slice old-blocks 0 $ dec block-count
+                      prefix-blocks $ &list:slice normalized-old 0 $ dec block-count
                       tail-text $ str tail-source appended
                       next-blocks $ scan-blocks tail-text
-                    ScanResult :blocks
-                      decode-map-as (append-blocks prefix-blocks next-blocks) (List BlockToken)
-                      , :reused-blocks (dec block-count) :reparsed-blocks (.len next-blocks) :scanned-lines
-                        .len $ split-lines tail-text
-                        , :incremental? true
+                    ScanResult :blocks (concat prefix-blocks next-blocks) :reused-blocks (dec block-count) :reparsed-blocks (.len next-blocks) :scanned-lines
+                      .len $ split-lines tail-text
+                      , :incremental? true
                   let
                       next-blocks $ scan-blocks appended
                     if (not tail-safe?)
@@ -1839,9 +1895,7 @@
                         ScanResult :blocks full-blocks :reused-blocks 0 :reparsed-blocks (.len full-blocks) :scanned-lines
                           .len $ split-lines new-text
                           , :incremental? false
-                      ScanResult :blocks
-                        decode-map-as (append-blocks old-blocks next-blocks) (List BlockToken)
-                        , :reused-blocks (.len old-blocks) :reparsed-blocks (.len next-blocks) :scanned-lines (.len appended-lines) :incremental? true
+                      ScanResult :blocks (concat normalized-old next-blocks) :reused-blocks (.len normalized-old) :reparsed-blocks (.len next-blocks) :scanned-lines (.len appended-lines) :incremental? true
               let
                   next-blocks $ scan-blocks new-text
                 ScanResult :blocks next-blocks :reused-blocks 0 :reparsed-blocks (.len next-blocks) :scanned-lines
