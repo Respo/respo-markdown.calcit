@@ -472,11 +472,12 @@
                 match (try-decode-map-as raw Nil)
                   (:ok _) None
                   (:err _)
-                    if (struct? raw)
-                      struct-match raw
-                        respo-md.util.core/ParserResult result $ Some result
-                        _ other $ raise "|Invalid Markdown parser result"
-                      raise "|Expected Markdown parser result Struct"
+                    match (try-struct->map raw)
+                      (:some _)
+                        struct-match raw
+                          respo-md.util.core/ParserResult result $ Some result
+                          _ other $ raise "|Invalid Markdown parser result"
+                      (:none) (raise "|Expected Markdown parser result Struct")
               (:none) None
           :examples $ []
           :schema $ quote $ Fn (Map Tag O)
