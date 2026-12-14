@@ -66,7 +66,7 @@ test("inline emphasis, code and URL remain actual rendered nodes", () => {
   assert.ok(html.includes("<code"));
   assert.ok(html.includes('href="https://example.com/"'));
 });
-test("named blocks preserve scanner content while legacy blocks remain anonymous", () => {
+test("named blocks and split-block preserve scanner content as nominal BlockToken", () => {
   const source = "# 标题 🐈\n\nText\n\n```js\ncode\n```\n\n$$\nx+y\n$$\n\n| a | b |\n|---|---|\n| x | y |";
   const typed = toArr(scan_blocks(source));
   const legacy = toArr(split_block(source));
@@ -78,20 +78,20 @@ test("named blocks preserve scanner content while legacy blocks remain anonymous
   ]);
   assert.deepEqual(shape(typed), shape(legacy));
   for (const block of typed) assert.equal(block.__enum, "respo-md.util.core/BlockToken");
-  for (const block of legacy) assert.equal(block.__enum, "AnonymousEnum");
+  for (const block of legacy) assert.equal(block.__enum, "respo-md.util.core/BlockToken");
 });
 
-test("low-level inline scanners keep anonymous tokens and reuse the supplied prefix", () => {
+test("low-level inline scanners emit nominal InlineToken and reuse the supplied prefix", () => {
   const tags = c.init_tags(["text", "code", "emphasis", "none"]);
   const tokens = toArr(split_line("hi **bold**"));
   assert.deepEqual(tokens.map(token => [enumTag(token), ...enumFields(token)]), [["text", "hi "], ["emphasis", "bold"]]);
-  for (const token of tokens) assert.equal(token.__enum, "AnonymousEnum");
+  for (const token of tokens) assert.equal(token.__enum, "respo-md.util.core/InlineToken");
   const prefix = c._$L_(tokens[0]);
   const resumed = toArr(split_line_iter(prefix, "rest", "pre", tags.code));
   assert.equal(resumed[0], tokens[0]);
   assert.equal(enumTag(resumed[1]), "code");
   assert.deepEqual(enumFields(resumed[1]), ["prerest"]);
-  assert.equal(resumed[1].__enum, "AnonymousEnum");
+  assert.equal(resumed[1].__enum, "respo-md.util.core/InlineToken");
 });
 test("class-name option and literal angle-bracket text are preserved", () => {
   const html = render("a < b", c._$n__$M_(t["class-name"], "inline-fixture"));

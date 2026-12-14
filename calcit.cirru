@@ -275,7 +275,7 @@
                   (:none) ({})
                 , & inner
           :examples $ []
-          :schema $ quote $ Fn String (Map Tag V) (-> respo.schema/Component) (:generics V) (:features :state) (:open :cache)
+          :schema $ quote $ Fn String (Map Tag V) (-> respo.schema/Component) (:generics V) (:features :state)
         'comp-md-block $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-md-block (text options)
             let
@@ -664,6 +664,7 @@
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (op)
             reset! *store $ next-store-of op
+            render-app!
             , &unit
           :examples $ []
           :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
@@ -686,8 +687,6 @@
                     (:err _) (raise "|Invalid Markdown storage payload")
                 (:none) &unit
             render-app!
-            add-watch! *store :changes $ fn (store prev) (render-app!)
-              hint-fn $ Fn schema/DemoStore schema/DemoStore $ -> Unit
             browser/add-event-listener! |beforeunload $ fn (event) (persist-storage!)
             browser/add-event-listener! |visibilitychange $ fn (event)
               match (browser/visibility-state)
@@ -743,12 +742,7 @@
             let
                 call-hud! $ js-cast hud! $ Fn String String (-> Unit)
               if (js-nullish? build-errors)
-                do (remove-watch! *store :changes) (clear-cache!)
-                  add-watch! *store :changes $ fn (reel prev)
-                    hint-fn $ Fn schema/DemoStore schema/DemoStore $ -> Unit
-                    render-app!
-                  render-app!
-                  call-hud! |ok~ |Ok
+                do (clear-cache!) (render-app!) (call-hud! |ok~ |Ok)
                 call-hud! |error $ str build-errors
               , &unit
           :examples $ []
@@ -1186,13 +1180,23 @@
           :examples $ []
           :schema $ quote StructDef
         'anonymous-block $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn anonymous-block (mode buffer) (:: mode buffer)
+          :code $ quote $ defn anonymous-block (mode buffer) (typed-block mode buffer)
           :examples $ []
-          :schema $ quote $ Fn Tag (List BlockBufferValue) (-> AnyEnum) (:open :reflect)
+          :schema $ quote $ Fn Tag (List BlockBufferValue) (-> BlockToken)
         'anonymous-inline-token $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn anonymous-inline-token (tag value) (:: tag value)
+          :code $ quote $ defn anonymous-inline-token (tag value)
+            match tag
+              :text $ InlineToken :text value
+              :code $ InlineToken :code value
+              :math $ InlineToken :math value
+              :url $ InlineToken :url value
+              :link $ InlineToken :link value
+              :image $ InlineToken :image value
+              :emphasis $ InlineToken :emphasis value
+              :italic $ InlineToken :italic value
+              _ $ InlineToken :text value
           :examples $ []
-          :schema $ quote $ Fn Tag String (-> AnyEnum) (:open :reflect)
+          :schema $ quote $ Fn Tag String (-> InlineToken)
         'append-blocks $ %{} 'CodeEntry
           :doc "|Appends parsed blocks without rebuilding the reused prefix."
           :code $ quote $ defn append-blocks (acc blocks)
@@ -1467,7 +1471,7 @@
               (:err _)
                 if (enum? block)
                   if
-                    = block $ :: :text
+                    &= block $ :: :text
                     raise "|Invalid Markdown text block lines"
                     match block
                       (:text lines)
@@ -1839,9 +1843,8 @@
             split-block-iter (split-lines text) ([]) ([]) :empty
           :examples $ []
           :schema $ quote $ Fn String
-            -> $ List AnyEnum
+            -> $ List BlockToken
             :features :js-ffi
-            :open :reflect
         'split-block-incremental $ %{} 'CodeEntry
           :doc "|Parses only appended lines when the new source has the old source as a prefix; returns reuse statistics for benchmarks."
           :code $ quote $ defn split-block-incremental (old-text new-text old-blocks)
@@ -1927,25 +1930,22 @@
         'split-block-iter $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn split-block-iter (lines acc buffer mode) (scan-block-iter anonymous-block lines acc buffer mode)
           :examples $ []
-          :schema $ quote $ Fn (List String) (List AnyEnum) (List BlockBufferValue) Tag
-            -> $ List AnyEnum
+          :schema $ quote $ Fn (List String) (List BlockToken) (List BlockBufferValue) Tag
+            -> $ List BlockToken
             :features :js-ffi
-            :open :reflect
         'split-line $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn split-line (line) (scan-inline line anonymous-inline-token)
           :examples $ []
           :schema $ quote $ Fn T
-            -> $ List AnyEnum
+            -> $ List InlineToken
             :generics T
             :features :js-ffi
-            :open :reflect
         'split-line-iter $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn split-line-iter (acc line buffer mode) (scan-inline-iter anonymous-inline-token acc line buffer mode)
           :examples $ []
-          :schema $ quote $ Fn (List AnyEnum) String String Tag
-            -> $ List AnyEnum
+          :schema $ quote $ Fn (List InlineToken) String String Tag
+            -> $ List InlineToken
             :features :js-ffi
-            :open :reflect
         'split-table-content $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn split-table-content (cursor)
             -> cursor
