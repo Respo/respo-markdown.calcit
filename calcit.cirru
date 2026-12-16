@@ -105,7 +105,8 @@
             -> respo.schema/Component
             :features :js-ffi :state
         'initial-state $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ def initial-state (respo-md.util.core/read-demo-state nil)
+          :code $ quote $ def initial-state
+            respo-md.util.core/DemoState :draft | :text | :parse-result $ respo-md.util.core/parse-markdown |
           :examples $ []
           :schema $ quote respo-md.util.core/DemoState
       :ns $ %{} 'NsEntry (:doc |)
@@ -160,10 +161,7 @@
                       , line
                   .join-string &newline
                 highlight-fn $ match (get options :highlight)
-                  (:some f)
-                    match (try-decode-map-as f Nil)
-                      (:ok _) None
-                      (:err _) (Some f)
+                  (:some f) (nil->option f)
                   (:none) None
                 indented? $ &> indented 0
                 code-block $ match highlight-fn
@@ -469,15 +467,12 @@
           :code $ quote $ defn read-parser-result (options)
             match (get options :parse-result)
               (:some raw)
-                match (try-decode-map-as raw Nil)
-                  (:ok _) None
-                  (:err _)
-                    match (try-struct->map raw)
-                      (:some _)
-                        struct-match raw
-                          respo-md.util.core/ParserResult result $ Some result
-                          _ other $ raise "|Invalid Markdown parser result"
-                      (:none) (raise "|Expected Markdown parser result Struct")
+                if (nil? raw) None $ match (try-struct->map raw)
+                  (:some _)
+                    struct-match raw
+                      respo-md.util.core/ParserResult result $ Some result
+                      _ other $ raise "|Invalid Markdown parser result"
+                  (:none) (raise "|Expected Markdown parser result Struct")
               (:none) None
           :examples $ []
           :schema $ quote $ Fn (Map Tag O)
@@ -775,6 +770,11 @@
             respo.ffi.browser :refer $ narrow-element
     'respo-md.perf-test $ %{} 'FileEntry
       :defs $ {}
+        'BadBlockToken $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defenum BadBlockToken (:text)
+            :math $ List $ JsNullish Number
+          :examples $ []
+          :schema $ quote EnumDef
         'StreamStats $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct StreamStats (:text String) (:result respo-md.util.core/ParserResult) (:full-lines Number) (:incremental-lines Number)
           :examples $ []
@@ -796,7 +796,7 @@
                 resolve-render-blocks sample $ {}
                 resolve-render-blocks sample $ {} $ :parse-result cached
             let
-                decoded $ respo-md.comp.md/decode-render-block $ :: :math ([] nil 1)
+                decoded $ respo-md.comp.md/decode-render-block $ BadBlockToken :math ([] nil 1)
                 cached $ assoc (parse-markdown |) :blocks $ [] decoded
               assert-perf |legacy-math-cache-stringification $ =
                 [] $ respo-md.util.core/BlockToken :math $ [] | |1
@@ -894,7 +894,7 @@
               assert= false $ :incremental? present-nil
               assert= (respo-md.util.core/scan-blocks |xy) (:blocks present-nil)
               match
-                try-js $ respo-md.util.core/split-block-incremental |x |xy $ [] (:: :text)
+                try-js $ respo-md.util.core/split-block-incremental |x |xy $ [] (BadBlockToken :text)
                 (:err error) (assert= "|Invalid Markdown text block lines" error)
                 (:ok _)
                   raise "|Expected Invalid Markdown text block lines error"
@@ -968,9 +968,25 @@
           :tests $ []
             %{} 'TestEntry (:name |keeps-map-absence-and-falsey-payloads)
               :code $ quote $ let
-                  value $ {} (:nil nil) (:false false) (:zero 0) (:empty |)
+                  value $ {}
+                    :nil $
+                      fn ()
+                        hint-fn $ Fn
+                          -> $ JsNullish Number
+                          :features :js-ffi
+                        , nil
+                    :false false
+                    :zero 0
+                    :empty |
                 assert= None $ read-field value :missing
-                assert= (Some nil) (read-field value :nil)
+                assert=
+                  Some $
+                    fn ()
+                      hint-fn $ Fn
+                        -> $ JsNullish Number
+                        :features :js-ffi
+                      , nil
+                  read-field value :nil
                 assert= (Some false) (read-field value :false)
                 assert= (Some 0) (read-field value :zero)
                 assert= (Some |) (read-field value :empty)
@@ -986,7 +1002,14 @@
               :tags $ #{} :option-migration :unit
             %{} 'TestEntry (:name |rejects-non-container-inputs)
               :code $ quote $ do
-                assert= "|[Markdown] expected Struct or Map" $ try (read-field nil :field)
+                assert= "|[Markdown] expected Struct or Map" $ try
+                  read-field
+                      fn ()
+                        hint-fn $ Fn
+                          -> $ JsNullish Number
+                          :features :js-ffi
+                        , nil
+                    , :field
                   fn (error) error
                 assert= "|[Markdown] expected Struct or Map" $ try (read-field false :field)
                   fn (error) error
@@ -1215,11 +1238,21 @@
             %{} 'TestEntry (:name |preserves-empty-and-open-members)
               :code $ quote $ let
                   prefix $ [] :prefix
-                  members $ [] nil false 0 |
+                  members $ []
+                      fn ()
+                        hint-fn $ Fn
+                          -> $ JsNullish Number
+                          :features :js-ffi
+                        , nil
+                    , false 0 |
                   result $ append-blocks prefix members
                 assert= prefix $ append-blocks prefix $ []
                 assert= true $ identical? prefix $ append-blocks prefix ([])
-                assert= ([] :prefix nil false 0 |) result
+                assert=
+                  [] :prefix
+                    (fn () (hint-fn (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
+                    , false 0 |
+                  , result
                 assert= ([] :prefix) prefix
                 assert= ([] 1 |a)
                   append-blocks ([] 1) ([] |a)
@@ -1235,9 +1268,7 @@
               :tags $ #{} :option-migration :unit
         'coalesce $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn coalesce (a b)
-            match (try-decode-map-as a Nil)
-              (:ok _) b
-              (:err _) a
+            if (nil? a) b a
           :examples $ []
           :schema $ quote $ Fn Value Fallback (-> Dynamic) (:generics Value Fallback) (:open :decode)
         'get0 $ %{} 'CodeEntry (:doc |)
@@ -1327,19 +1358,15 @@
                   (:err _) (raise "|Invalid Markdown storage payload")
                 states $ match (get store-map :states)
                   (:some raw)
-                    match (try-decode-map-as raw Nil)
-                      (:ok _) ({})
-                      (:err _)
-                        match
-                          try-decode-map-as raw $ Map Tag Dynamic
-                          (:ok m) m
-                          (:err _) (raise "|[Markdown] expected Struct or Map")
+                    if (nil? raw) ({})
+                      match
+                        try-decode-map-as raw $ Map Tag Dynamic
+                        (:ok m) m
+                        (:err _) (raise "|[Markdown] expected Struct or Map")
                   (:none) ({})
                 restored $ match (get states :data)
                   (:some data)
-                    match (try-decode-map-as data Nil)
-                      (:ok _) (read-demo-state nil)
-                      (:err _) (read-demo-state data)
+                    if (nil? data) (read-demo-state nil) (read-demo-state data)
                   (:none) (read-demo-state nil)
                 next-states $ decode-map-as
                   {} $ :data restored
@@ -1471,7 +1498,9 @@
               (:err _)
                 if (enum? block)
                   if
-                    &= block $ :: :text
+                    and
+                      &= (&enum:nth block 0) :text
+                      &= (&enum:count block) 1
                     raise "|Invalid Markdown text block lines"
                     match block
                       (:text lines)
@@ -1567,7 +1596,8 @@
           :schema $ quote JsObject
         'read-demo-state $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-demo-state (value)
-            match (try-decode-map-as value Nil)
+            match
+              if (nil? value) (Result :ok &unit) (Result :err &unit)
               (:ok _)
                 DemoState :draft | :text | :parse-result $ parse-markdown |
               (:err _)
@@ -1851,10 +1881,7 @@
             if
               and (starts-with? new-text old-text)
                 not $ match (last old-blocks)
-                  (:some b)
-                    match (try-decode-map-as b Nil)
-                      (:ok _) true
-                      (:err _) false
+                  (:some b) (nil? b)
                   (:none) false
               let
                   normalized-old $ map old-blocks normalize-block-token
@@ -1924,7 +1951,8 @@
                 split-block-incremental |x |xy $ [] |
                 fn (error) error
               assert= "|Invalid Markdown text block lines" $ try
-                split-block-incremental |x |xy $ [] $ :: :text nil
+                split-block-incremental |x |xy $ [] $ :: :text
+                  (fn () (hint-fn (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
                 fn (error) error
             :tags $ #{} :option-migration :unit
         'split-block-iter $ %{} 'CodeEntry (:doc |)
@@ -2137,6 +2165,7 @@
           :schema $ quote $ Fn T
             -> $ Tuple (JsNullish String) (JsNullish String)
             :generics T
+            :features :js-ffi
         'matrix-environment? $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn matrix-environment? (name)
             or (&= name |matrix) (&= name |pmatrix) (&= name |bmatrix) (&= name |Bmatrix) (&= name |vmatrix) (&= name |Vmatrix) (&= name |smallmatrix) (&= name |aligned) (&= name |cases)
