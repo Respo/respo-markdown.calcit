@@ -126,13 +126,11 @@
           :examples $ []
           :schema $ quote $ Fn respo.schema/ChildNode (-> respo.schema/ChildNode)
         'blockquote $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn blockquote (props & children) (create-element :blockquote props & children)
+          :code $ quote $ defmacro blockquote (props & children)
+            quasiquote $ respo.core/create-element-list :blockquote ~props $ [] ~@children
           :examples $ []
-          :schema $ quote $ Fn PropsInput
-            & $ JsNullish respo.schema/ChildNode
-            -> respo.schema/Element
-            :generics PropsInput
-            :features :js-ffi
+          :schema $ quote $ Macro Syntax (& Syntax)
+            -> $ Expr respo.schema/Element
         'comp-code-block $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-code-block (indented-lines options)
             let
@@ -161,7 +159,7 @@
                       , line
                   .join-string &newline
                 highlight-fn $ match (get options :highlight)
-                  (:some f) (nil->option f)
+                  (:some f) (js-nullish->option f)
                   (:none) None
                 indented? $ &> indented 0
                 code-block $ match highlight-fn
@@ -280,14 +278,14 @@
                 blocks $ resolve-render-blocks text options
                 class-name $ match (get options :class-name)
                   (:some v)
-                    match (nil->option v)
+                    match (js-nullish->option v)
                       (:some present)
                         str "|md-block " $ str present
                       (:none) |md-block
                   (:none) |md-block
                 inline-style $ match (get options :style)
                   (:some v)
-                    match (nil->option v)
+                    match (js-nullish->option v)
                       (:some present)
                         match
                           try-decode-map-as present $ Map Tag respo-ui.schema/InlineStyleValue
