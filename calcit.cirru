@@ -153,7 +153,6 @@
                 lang $ .unwrap-or (first lines) |
                 content $ -> (.rest lines)
                   map $ fn (line)
-                    fn-type $ Fn String $ -> String
                     if (starts-with? line indentation)
                       &str:slice line $ .len indentation
                       , line
@@ -297,7 +296,6 @@
               respo.core/keyed->
                 {} (:class-name class-name) (:style inline-style)
                 -> blocks $ respo-md.util.core/map-indexed-dynamic $ fn (idx block)
-                  fn-type $ Fn Number BlockToken $ -> respo.schema/ChildPair
                   match block
                     (:text lines)
                       respo.core/keyed-component idx $ comp-text-block lines
