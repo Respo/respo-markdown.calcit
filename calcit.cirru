@@ -60,7 +60,7 @@
                       :value $ :text state
                       :placeholder "|text inline"
                       :on-input $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn respo-md.schema/Op (-> Unit) (:features :io :state)
                           -> Unit
                           :features :io :state
@@ -83,7 +83,7 @@
                       :class-name $ str-spaced css/textarea css/font-code!
                       :style $ {} (:height |100%) (:width |100%) (:font-size 13)
                       :on-input $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn respo-md.schema/Op (-> Unit) (:features :io :state)
                           -> Unit
                           :features :io :state
@@ -153,7 +153,7 @@
                 lang $ .unwrap-or (first lines) |
                 content $ -> (.rest lines)
                   map $ fn (line)
-                    hint-fn $ Fn String $ -> String
+                    fn-type $ Fn String $ -> String
                     if (starts-with? line indentation)
                       &str:slice line $ .len indentation
                       , line
@@ -297,7 +297,7 @@
               respo.core/keyed->
                 {} (:class-name class-name) (:style inline-style)
                 -> blocks $ respo-md.util.core/map-indexed-dynamic $ fn (idx block)
-                  hint-fn $ Fn Number BlockToken $ -> respo.schema/ChildPair
+                  fn-type $ Fn Number BlockToken $ -> respo.schema/ChildPair
                   match block
                     (:text lines)
                       respo.core/keyed-component idx $ comp-text-block lines
@@ -391,7 +391,7 @@
               :code $ quote $ let
                   calls $ ref 0
                   callback $ fn (code lang)
-                    hint-fn $ Fn String String $ -> String
+                    fn-type $ Fn String String $ -> String
                     assert= "|🐈正文" code
                     assert= |unknown-language lang
                     reset! calls $ inc $ deref calls
@@ -403,7 +403,7 @@
             %{} 'TestEntry (:name |highlight-empty-code-and-language)
               :code $ quote $ let
                   callback $ fn (code lang)
-                    hint-fn $ Fn String String $ -> String
+                    fn-type $ Fn String String $ -> String
                     assert= | code
                     assert= | lang
                     , |<b>empty-sentinel</b>
@@ -414,11 +414,11 @@
               :code $ quote $ let
                   calls $ ref 0
                   callback $ fn (code lang)
-                    hint-fn $ Fn String String $ -> String
+                    fn-type $ Fn String String $ -> String
                     reset! calls $ inc $ deref calls
                     str |<i> lang |</i>
                   other $ fn (code lang)
-                    hint-fn $ Fn String String $ -> String
+                    fn-type $ Fn String String $ -> String
                     , |<b>other-renderer</b>
                 assert= |<i>js</i> $ highlight-code |same |js callback
                 assert= |<i>bash</i> $ highlight-code |same |bash callback
@@ -428,23 +428,23 @@
             %{} 'TestEntry (:name |highlight-rejects-non-string-result)
               :code $ quote $ let
                   callback $ fn (code lang)
-                    hint-fn $ Fn String String $ -> Number
+                    fn-type $ Fn String String $ -> Number
                     , 42
                 assert= true $ try
                   do (highlight-code |code |js callback) false
                   fn (message)
-                    hint-fn $ Fn String $ -> Bool
+                    fn-type $ Fn String $ -> Bool
                     .includes? message |highlight
               :tags $ #{} :highlight :unit
             %{} 'TestEntry (:name |highlight-preserves-callback-failure)
               :code $ quote $ let
                   callback $ fn (code lang)
-                    hint-fn $ Fn String String $ -> String
+                    fn-type $ Fn String String $ -> String
                     raise |highlighter-sentinel-failure
                 assert= true $ try
                   do (highlight-code |code |js callback) false
                   fn (message)
-                    hint-fn $ Fn String $ -> Bool
+                    fn-type $ Fn String $ -> Bool
                     &= message |highlighter-sentinel-failure
               :tags $ #{} :highlight :unit
         'inline-token $ %{} 'CodeEntry (:doc |)
@@ -969,7 +969,7 @@
                   value $ {}
                     :nil $
                       fn ()
-                        hint-fn $ Fn
+                        fn-type $ Fn
                           -> $ JsNullish Number
                           :features :js-ffi
                         , nil
@@ -980,7 +980,7 @@
                 assert=
                   Some $
                     fn ()
-                      hint-fn $ Fn
+                      fn-type $ Fn
                         -> $ JsNullish Number
                         :features :js-ffi
                       , nil
@@ -1003,7 +1003,7 @@
                 assert= "|[Markdown] expected Struct or Map" $ try
                   read-field
                       fn ()
-                        hint-fn $ Fn
+                        fn-type $ Fn
                           -> $ JsNullish Number
                           :features :js-ffi
                         , nil
@@ -1238,7 +1238,7 @@
                   prefix $ [] :prefix
                   members $ []
                       fn ()
-                        hint-fn $ Fn
+                        fn-type $ Fn
                           -> $ JsNullish Number
                           :features :js-ffi
                         , nil
@@ -1248,7 +1248,7 @@
                 assert= true $ identical? prefix $ append-blocks prefix ([])
                 assert=
                   [] :prefix
-                    (fn () (hint-fn (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
+                    (fn () (fn-type (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
                     , false 0 |
                   , result
                 assert= ([] :prefix) prefix
@@ -1413,7 +1413,7 @@
             map
               range $ &list:count xs
               fn (i)
-                hint-fn $ Fn Number $ -> U
+                fn-type $ Fn Number $ -> U
                 f i $ &list:nth xs i
           :examples $ []
           :schema $ quote $ Fn (List T)
@@ -1950,7 +1950,7 @@
                 fn (error) error
               assert= "|Invalid Markdown text block lines" $ try
                 split-block-incremental |x |xy $ [] $ :: :text
-                  (fn () (hint-fn (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
+                  (fn () (fn-type (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
                 fn (error) error
             :tags $ #{} :option-migration :unit
         'split-block-iter $ %{} 'CodeEntry (:doc |)
