@@ -3,22 +3,17 @@
   :about "|Machine-generated snapshot. Do not edit directly — changes will be overwritten. Use `calcit query` to inspect and `calcit edit`/`calcit tree` to modify. Run `calcit docs agents --contract` before mutations; use `--full` for first orientation or changed contract digest. Manual edits must follow format and schema conventions, then run `calcit edit format`."
   :package |respo-md
   :entries $ {}
-    :default $ {} (:description |) (:init-fn 'respo-md.main/main!) (:mode :js) (:reload-fn 'respo-md.main/reload!) (:target :browser)
-      :feature-policy $ {}
+    :default $ {} (:init-fn 'respo-md.main/main!) (:mode :js) (:reload-fn 'respo-md.main/reload!) (:target :browser)
       :modules $ [] |respo.calcit/calcit.cirru |respo-ui.calcit/calcit.cirru |js-ffi/
       :type-slots $ {} $ :dispatch-op 'respo-md.schema/Op
-    :perf-test $ {} (:description |) (:init-fn 'respo-md.perf-test/main!) (:mode :js) (:reload-fn 'respo-md.perf-test/main!) (:target :node)
-      :feature-policy $ {}
+    :perf-test $ {} (:init-fn 'respo-md.perf-test/main!) (:mode :js) (:reload-fn 'respo-md.perf-test/main!) (:target :node)
       :modules $ [] |js-ffi/
-      :type-slots $ {}
-    :smoke-test $ {} (:description |) (:init-fn 'respo-md.test/main!) (:mode :js) (:reload-fn 'respo-md.test/main!) (:target :node)
-      :feature-policy $ {}
+    :smoke-test $ {} (:init-fn 'respo-md.test/main!) (:mode :js) (:reload-fn 'respo-md.test/main!) (:target :node)
       :modules $ [] |js-ffi/
-      :type-slots $ {}
   :files $ {}
     'respo-md.comp.container $ %{} 'FileEntry
       :defs $ {}
-        'comp-container $ %{} 'CodeEntry (:doc |)
+        'comp-container $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-container (store highlighter)
             let
                 states $ :states store
@@ -99,39 +94,34 @@
                       {} (:highlight highlighter) (:class-name |demo)
                         :parse-result $ :parse-result state
                 space-y 200
-          :examples $ []
           :schema $ quote $ Fn respo-md.schema/DemoStore
             Fn String String $ -> String
             -> respo.schema/Component
             :features :js-ffi :state
-        'initial-state $ %{} 'CodeEntry (:doc |)
+        'initial-state $ %{} 'CodeEntry
           :code $ quote $ def initial-state
             respo-md.util.core/DemoState :draft | :text | :parse-result $ respo-md.util.core/parse-markdown |
-          :examples $ []
           :schema $ quote respo-md.util.core/DemoState
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns respo-md.comp.container
-          :require
-            respo.util.format :refer $ hsl
-            respo-ui.core :as ui
-            respo-ui.css :as css
-            respo.comp.space :refer $ space-x space-y
-            respo-md.comp.md :refer $ comp-md comp-md-block
-            respo-md.util.core :refer $ update-draft-state
-            respo.core :refer $ defcomp <> div span textarea input a img
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns respo-md.comp.container $ :require
+          respo.util.format :refer $ hsl
+          respo-ui.core :as ui
+          respo-ui.css :as css
+          respo.comp.space :refer $ space-x space-y
+          respo-md.comp.md :refer $ comp-md comp-md-block
+          respo-md.util.core :refer $ update-draft-state
+          respo.core :refer $ defcomp <> div span textarea input a img
     'respo-md.comp.md $ %{} 'FileEntry
       :defs $ {}
-        'as-child-node $ %{} 'CodeEntry (:doc |)
+        'as-child-node $ %{} 'CodeEntry
           :code $ quote $ defn as-child-node (node) node
-          :examples $ []
           :schema $ quote $ Fn respo.schema/ChildNode (-> respo.schema/ChildNode)
-        'blockquote $ %{} 'CodeEntry (:doc |)
+        'blockquote $ %{} 'CodeEntry
           :code $ quote $ defmacro blockquote (props & children)
             quasiquote $ respo.core/create-element-list :blockquote ~props $ [] ~@children
-          :examples $ []
           :schema $ quote $ Macro Syntax (& Syntax)
             -> $ Expr respo.schema/Element
-        'comp-code-block $ %{} 'CodeEntry (:doc |)
+        'comp-code-block $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-code-block (indented-lines options)
             let
                 indent-option $ match (first indented-lines)
@@ -186,7 +176,6 @@
                     :class-name $ str-spaced css/font-code style-indent
                   , code-block
                 , code-block
-          :examples $ []
           :schema $ quote $ Fn (List respo-md.util.core/CodeLine) (Map Tag O) (-> respo.schema/Component) (:generics O) (:features :js-ffi :state) (:open :decode)
         'comp-image $ %{} 'CodeEntry
           :doc "|按首个 ]( 的 Unicode 标量位置切开原始片段，保留空标签和完整 URL；不能用会丢弃空项的 split 再按固定下标解包。"
@@ -197,9 +186,8 @@
                 content $ &str:slice useful 0 index
                 url $ &str:slice useful $ + index 2
               img $ {} (:src url) (:class-name style-image) (:alt content)
-          :examples $ []
           :schema $ quote $ Fn String (-> respo.schema/Element) (:features :js-ffi)
-        'comp-line $ %{} 'CodeEntry (:doc |)
+        'comp-line $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-line (line)
             cond
                 starts-with? line "|# "
@@ -228,9 +216,8 @@
                 div $ {} (:class-name |html-container)
                   :innerHTML $ trim $ &str:slice line 7
               true $ div ({}) & $ render-inline line
-          :examples $ []
           :schema $ quote $ Fn String (-> respo.schema/Component) (:features :js-ffi)
-        'comp-link $ %{} 'CodeEntry (:doc |)
+        'comp-link $ %{} 'CodeEntry
           :code $ quote $ defn comp-link (chunk)
             let
                 useful $ &str:slice chunk 1 $ - (.len chunk) 1
@@ -250,16 +237,14 @@
                       :href url
                       :inner-text $ str-spaced "|🌐" content
                       :target |_blank
-          :examples $ []
           :schema $ quote $ Fn String (-> respo.schema/Element) (:features :js-ffi)
         'comp-math-block $ %{} 'CodeEntry
           :doc "|Renders a block-level math fragment as native MathML inside a styled container."
           :code $ quote $ defcomp comp-math-block (lines)
             div $ {} (:class-name style-math-block)
               :innerHTML $ mathml-markup (respo-md.util.core/join-strings-dynamic lines &newline) true
-          :examples $ []
           :schema $ quote $ Fn (List String) (-> respo.schema/Component)
-        'comp-md $ %{} 'CodeEntry (:doc |)
+        'comp-md $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-md (text options)
             let
                 inner $ render-inline text
@@ -269,9 +254,8 @@
                     {} $ :class-name class-name
                   (:none) ({})
                 , & inner
-          :examples $ []
           :schema $ quote $ Fn String (Map Tag V) (-> respo.schema/Component) (:generics V) (:features :state)
-        'comp-md-block $ %{} 'CodeEntry (:doc |)
+        'comp-md-block $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-md-block (text options)
             let
                 blocks $ resolve-render-blocks text options
@@ -305,9 +289,8 @@
                       respo.core/keyed-component idx $ comp-math-block lines
                     (:table lines)
                       respo.core/keyed-element idx $ comp-table-block lines
-          :examples $ []
           :schema $ quote $ Fn String (Map Tag O) (-> respo.schema/Component) (:generics O) (:features :js-ffi :state)
-        'comp-table-block $ %{} 'CodeEntry (:doc |)
+        'comp-table-block $ %{} 'CodeEntry
           :code $ quote $ defn comp-table-block (lines)
             let
                 header-line $ .unwrap-or (.first lines) ([])
@@ -332,18 +315,16 @@
                     create-element :tr ({}) & $ -> line $ map
                       fn (x)
                         create-element :td ({}) & $ render-inline x
-          :examples $ []
           :schema $ quote $ Fn
             List $ List String
             -> respo.schema/Element
             :features :js-ffi
-        'comp-text-block $ %{} 'CodeEntry (:doc |)
+        'comp-text-block $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-text-block (lines)
             div
               {} $ :class-name $ str-spaced |md-p style-paragraph
               , & $ -> lines $ map
                 fn (line) (respo.core/memo-comp-by line comp-line line)
-          :examples $ []
           :schema $ quote $ Fn (List String) (-> respo.schema/Component) (:features :state)
         'decode-render-block $ %{} 'CodeEntry
           :doc "|Reads existing anonymous parser blocks. Cached math lines retain the legacy string conversion before MathML rendering. Fresh scanner math lines are already strings."
@@ -368,7 +349,6 @@
                   BlockToken :table $ decode-map-as lines $ List (List String)
                 _ $ raise "|Invalid Markdown block"
               raise "|Invalid Markdown block"
-          :examples $ []
           :schema $ quote $ Fn Raw (-> BlockToken) (:generics Raw) (:open :decode)
         'highlight-code $ %{} 'CodeEntry
           :doc "|调用既有自定义高亮回调，并检查 HTML 结果为 String。内容可信度由调用者负责；不缓存回调结果，不用于默认纯文本路径。"
@@ -378,7 +358,6 @@
               match (try-decode-map-as html String)
                 (:ok text) text
                 (:err _) (raise |Markdown-:highlight-must-return-a-String)
-          :examples $ []
           :schema $ quote $ Fn String String
             Fn String String $ -> T
             -> String
@@ -445,7 +424,7 @@
                     fn-type $ Fn String $ -> Bool
                     &= message |highlighter-sentinel-failure
               :tags $ #{} :highlight :unit
-        'inline-token $ %{} 'CodeEntry (:doc |)
+        'inline-token $ %{} 'CodeEntry
           :code $ quote $ defn inline-token (tag value)
             match tag
               :text $ InlineToken :text value
@@ -457,9 +436,8 @@
               :emphasis $ InlineToken :emphasis value
               :italic $ InlineToken :italic value
               _ $ raise $ str "|Unknown inline Markdown token: " tag
-          :examples $ []
           :schema $ quote $ Fn Tag String (-> InlineToken)
-        'read-parser-result $ %{} 'CodeEntry (:doc |)
+        'read-parser-result $ %{} 'CodeEntry
           :code $ quote $ defn read-parser-result (options)
             match (get options :parse-result)
               (:some raw)
@@ -470,12 +448,11 @@
                       _ other $ raise "|Invalid Markdown parser result"
                   (:none) (raise "|Expected Markdown parser result Struct")
               (:none) None
-          :examples $ []
           :schema $ quote $ Fn (Map Tag O)
             -> $ Option respo-md.util.core/ParserResult
             :generics O
             :open :decode
-        'render-inline $ %{} 'CodeEntry (:doc |)
+        'render-inline $ %{} 'CodeEntry
           :code $ quote $ defn render-inline (text)
             -> (scan-inline text inline-token)
               map $ fn (chunk)
@@ -494,7 +471,6 @@
                     create-element :b ({}) & $ render-inline content
                   (:italic content)
                     create-element :i $ {} $ :inner-text content
-          :examples $ []
           :schema $ quote $ Fn T
             -> $ List respo.schema/Element
             :generics T
@@ -505,55 +481,48 @@
             match (read-parser-result options)
               (:none) (split-block text)
               (:some result) (:blocks result)
-          :examples $ []
           :schema $ quote $ Fn String (Map Tag O)
             -> $ List Dynamic
             :generics O
             :open :decode
-        'resolve-render-blocks $ %{} 'CodeEntry (:doc |)
+        'resolve-render-blocks $ %{} 'CodeEntry
           :code $ quote $ defn resolve-render-blocks (text options)
             match (read-parser-result options)
               (:none) (scan-blocks text)
               (:some result) (:blocks result)
-          :examples $ []
           :schema $ quote $ Fn String (Map Tag O)
             -> $ List BlockToken
             :generics O
             :features :js-ffi
-        'style-blockquote $ %{} 'CodeEntry (:doc |)
+        'style-blockquote $ %{} 'CodeEntry
           :code $ quote $ defstyle style-blockquote
             {} $ |& $ {}
               :border-left $ str "|6px solid " $ hsl 0 0 90
               :margin-left 0
               :padding-left 12
               :color $ hsl 0 0 50
-          :examples $ []
           :schema $ quote String
-        'style-code-block $ %{} 'CodeEntry (:doc |)
+        'style-code-block $ %{} 'CodeEntry
           :code $ quote $ defstyle style-code-block
             {} $ |& $ {} (:max-width |60vw) (:margin-bottom 8)
-          :examples $ []
           :schema $ quote String
-        'style-default-link $ %{} 'CodeEntry (:doc |)
+        'style-default-link $ %{} 'CodeEntry
           :code $ quote $ defstyle style-default-link
             {}
               |& $ {} (:opacity 0.9) (:transition-duration |200ms)
               |&:hover $ {} (:opacity 1) (:transform "|scale(1)")
-          :examples $ []
           :schema $ quote String
-        'style-image $ %{} 'CodeEntry (:doc |)
+        'style-image $ %{} 'CodeEntry
           :code $ quote $ defstyle style-image
             {} $ |& $ {} (:max-width 480) (:max-height 320)
               :border $ str "|1px solid " $ hsl 0 0 90
               :border-radius |8px
-          :examples $ []
           :schema $ quote String
-        'style-indent $ %{} 'CodeEntry (:doc |)
+        'style-indent $ %{} 'CodeEntry
           :code $ quote $ defstyle style-indent
             {} $ |& $ {} (:white-space :pre) (:float :left) (:font-family ui/font-code) (:user-select :none)
-          :examples $ []
           :schema $ quote String
-        'style-inline-code $ %{} 'CodeEntry (:doc |)
+        'style-inline-code $ %{} 'CodeEntry
           :code $ quote $ defstyle style-inline-code
             {} $ |& $ {}
               :border $ str "|1px solid " $ hsl 0 0 086
@@ -561,7 +530,6 @@
               :font-size 12
               :padding "|2px 4px"
               :margin "|2px 4px"
-          :examples $ []
           :schema $ quote String
         'style-inline-math $ %{} 'CodeEntry
           :doc "|Keeps inline MathML readable inside prose without over-expanding line height."
@@ -569,9 +537,8 @@
             {} $ |& $ {} (:font-family ui/font-code) (:white-space :pre-wrap) (:padding "|0 3px") (:font-size 15)
               :background-color $ hsl 0 0 97
               :border-radius |4px
-          :examples $ []
           :schema $ quote String
-        'style-line-list $ %{} 'CodeEntry (:doc |)
+        'style-line-list $ %{} 'CodeEntry
           :code $ quote $ defstyle style-line-list
             {}
               |& $ {} $ :margin-left 12
@@ -584,7 +551,6 @@
               |&:hover::marker $ {}
                 :color $ hsl 0 0 50
                 :content "|'● '"
-          :examples $ []
           :schema $ quote String
         'style-math-block $ %{} 'CodeEntry
           :doc "|Expands block MathML slightly so dense formulas stay readable in the preview pane."
@@ -594,7 +560,6 @@
               :border-radius |8px
               :line-height |1.6em
               :overflow :auto
-          :examples $ []
           :schema $ quote String
         'style-md-table $ %{} 'CodeEntry
           :doc "|reused some styles from https://pure-css.github.io/tables/"
@@ -613,58 +578,50 @@
                 :line-height |1.5em
                 :text-align :left
                 :vertical-align :middle
-          :examples $ []
           :schema $ quote String
-        'style-paragraph $ %{} 'CodeEntry (:doc |)
+        'style-paragraph $ %{} 'CodeEntry
           :code $ quote $ defstyle style-paragraph
             {} $ |& $ {}
-          :examples $ []
           :schema $ quote String
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns respo-md.comp.md
-          :require
-            respo.util.format :refer $ hsl
-            respo-ui.core :as ui
-            respo-ui.css :as css
-            respo.core :refer $ defcomp div pre code span p h1 h2 h3 h4 img a <> style li create-element
-            respo.comp.space :refer $ =<
-            respo-md.util.core :refer $ split-block scan-inline InlineToken get1 scan-blocks BlockToken
-            respo.util.list :refer $ map-with-idx
-            respo.css :refer $ defstyle
-            respo-ui.comp :refer $ comp-cirru-snippet comp-snippet
-            respo-md.util.math :refer $ mathml-markup
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns respo-md.comp.md $ :require
+          respo.util.format :refer $ hsl
+          respo-ui.core :as ui
+          respo-ui.css :as css
+          respo.core :refer $ defcomp div pre code span p h1 h2 h3 h4 img a <> style li create-element
+          respo.comp.space :refer $ =<
+          respo-md.util.core :refer $ split-block scan-inline InlineToken get1 scan-blocks BlockToken
+          respo.util.list :refer $ map-with-idx
+          respo.css :refer $ defstyle
+          respo-ui.comp :refer $ comp-cirru-snippet comp-snippet
+          respo-md.util.math :refer $ mathml-markup
     'respo-md.config $ %{} 'FileEntry
       :defs $ {}
-        'dev? $ %{} 'CodeEntry (:doc |)
+        'dev? $ %{} 'CodeEntry
           :code $ quote $ def dev? true
-          :examples $ []
           :schema $ quote Bool
-        'site $ %{} 'CodeEntry (:doc |)
+        'site $ %{} 'CodeEntry
           :code $ quote $ def site
             {} (:dev-ui |http://localhost:8100/main-fonts.css) (:release-ui |http://cdn.tiye.me/favored-fonts/main-fonts.css) (:cdn-url |http://cdn.tiye.me/respo-markdown/) (:title |Markdown) (:icon |http://cdn.tiye.me/logo/respo.png) (:storage-key |respo-markdown)
-          :examples $ []
           :schema $ quote $ Map Tag String
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns respo-md.config
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns respo-md.config
     'respo-md.main $ %{} 'FileEntry
       :defs $ {}
-        '*store $ %{} 'CodeEntry (:doc |)
+        '*store $ %{} 'CodeEntry
           :code $ quote $ defref *store schema/store
-          :examples $ []
           :schema $ quote $ Ref schema/DemoStore
-        'dispatch! $ %{} 'CodeEntry (:doc |)
+        'dispatch! $ %{} 'CodeEntry
           :code $ quote $ defn dispatch! (op)
             reset! *store $ next-store-of op
             render-app!
             , &unit
-          :examples $ []
           :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
-        'highligher $ %{} 'CodeEntry (:doc |)
+        'highligher $ %{} 'CodeEntry
           :code $ quote $ defn highligher (code lang)
             str |<code> (respo-md.util.math/escape-html code) |</code>
-          :examples $ []
           :schema $ quote $ Fn String String (-> String) (:features :js-ffi)
-        'main! $ %{} 'CodeEntry (:doc |)
+        'main! $ %{} 'CodeEntry
           :code $ quote $ defn main! ()
             println "|Running mode:" $ if config/dev? |dev |release
             if config/dev? $ calcit.js/load-console-formatter!
@@ -688,14 +645,12 @@
               , 60000
             println "|App started!"
             , &unit
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'mount-target $ %{} 'CodeEntry (:doc |)
+        'mount-target $ %{} 'CodeEntry
           :code $ quote $ defn mount-target ()
             .unwrap $ browser/query-selector |.app
-          :examples $ []
           :schema $ quote $ Fn (-> browser/DomElementHost)
-        'next-store-of $ %{} 'CodeEntry (:doc |)
+        'next-store-of $ %{} 'CodeEntry
           :code $ quote $ defn next-store-of (op)
             match op
               (:states cursor state)
@@ -706,9 +661,8 @@
                   .assoc @*store :states next-states
               (:hydrate-storage store) (respo-md.util.core/hydrate-demo-store store)
               _ $ do (eprintln "|unknown op:" op) @*store
-          :examples $ []
           :schema $ quote $ Fn schema/Op (-> schema/DemoStore) (:features :io :js-ffi :state)
-        'persist-storage! $ %{} 'CodeEntry (:doc |)
+        'persist-storage! $ %{} 'CodeEntry
           :code $ quote $ defn persist-storage! ()
             println "|Saved at" $ :iso $ shared/date-now-snapshot
             let
@@ -726,9 +680,8 @@
               browser/storage-set!
                 .unwrap $ get config/site :storage-key
                 format-cirru-edn payload
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'reload! $ %{} 'CodeEntry (:doc |)
+        'reload! $ %{} 'CodeEntry
           :code $ quote $ defn reload! ()
             let
                 call-hud! $ js-cast hud! $ Fn String String (-> Unit)
@@ -736,51 +689,44 @@
                 do (clear-cache!) (render-app!) (call-hud! |ok~ |Ok)
                 call-hud! |error $ str build-errors
               , &unit
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'render-app! $ %{} 'CodeEntry (:doc |)
+        'render-app! $ %{} 'CodeEntry
           :code $ quote $ defn render-app! ()
             render!
               narrow-element $ mount-target
               comp-container @*store highligher
               , dispatch!
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'ssr? $ %{} 'CodeEntry (:doc |)
+        'ssr? $ %{} 'CodeEntry
           :code $ quote $ def ssr?
             .some? $ browser/query-selector |meta.respo-ssr
-          :examples $ []
           :schema $ quote Bool
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns respo-md.main
-          :require
-            respo.core :refer $ render! clear-cache! realize-ssr!
-            respo-md.comp.container :refer $ comp-container
-            respo-md.schema :as schema
-            respo.cursor :refer $ update-states
-            respo-md.config :as config
-            |./calcit.build-errors :default build-errors
-            |bottom-tip :default hud!
-            js-ffi.browser :as browser
-            js-ffi.shared :as shared
-            respo.ffi.browser :refer $ narrow-element
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns respo-md.main $ :require
+          respo.core :refer $ render! clear-cache! realize-ssr!
+          respo-md.comp.container :refer $ comp-container
+          respo-md.schema :as schema
+          respo.cursor :refer $ update-states
+          respo-md.config :as config
+          |./calcit.build-errors :default build-errors
+          |bottom-tip :default hud!
+          js-ffi.browser :as browser
+          js-ffi.shared :as shared
+          respo.ffi.browser :refer $ narrow-element
     'respo-md.perf-test $ %{} 'FileEntry
       :defs $ {}
-        'BadBlockToken $ %{} 'CodeEntry (:doc |)
+        'BadBlockToken $ %{} 'CodeEntry
           :code $ quote $ defenum BadBlockToken (:text)
             :math $ List $ JsNullish Number
-          :examples $ []
           :schema $ quote EnumDef
-        'StreamStats $ %{} 'CodeEntry (:doc |)
+        'StreamStats $ %{} 'CodeEntry
           :code $ quote $ defstruct StreamStats (:text String) (:result respo-md.util.core/ParserResult) (:full-lines Number) (:incremental-lines Number)
-          :examples $ []
           :schema $ quote StructDef
-        'assert-perf $ %{} 'CodeEntry (:doc |)
+        'assert-perf $ %{} 'CodeEntry
           :code $ quote $ defn assert-perf (label condition)
             if condition
               println $ str "|[ok] " label
               raise $ str "|Performance assertion failed: " label
-          :examples $ []
           :schema $ quote $ Fn String Bool (-> Unit) (:features :io)
         'main! $ %{} 'CodeEntry
           :doc "|Runs append-only Markdown parser benchmark using Calcit code."
@@ -856,12 +802,10 @@
                 :blocks $ :parse-result legacy-state
                 :blocks old-result
               println "|Incremental parser performance test passed."
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi)
-        'make-source $ %{} 'CodeEntry (:doc |)
+        'make-source $ %{} 'CodeEntry
           :code $ quote $ defn make-source (n acc)
             if (&= n 0) acc $ recur (dec n) (str acc "|line\n\n")
-          :examples $ []
           :schema $ quote $ Fn Number String (-> String)
         'stream-append-iter $ %{} 'CodeEntry
           :doc "|Feeds line-sized chunks like an LLM stream and compares cumulative full/incremental parser work."
@@ -875,9 +819,8 @@
                 recur (dec n) next-text next-result
                   + full-lines $ :scanned-lines full-result
                   + incremental-lines $ :scanned-lines next-result
-          :examples $ []
           :schema $ quote $ Fn Number String respo-md.util.core/ParserResult Number Number (-> StreamStats)
-        'test-option-block-boundaries! $ %{} 'CodeEntry (:doc |)
+        'test-option-block-boundaries! $ %{} 'CodeEntry
           :code $ quote $ defn test-option-block-boundaries! ()
             let
                 absent $ respo-md.util.core/split-block-incremental |x |xy $ []
@@ -914,35 +857,30 @@
               assert= 0 $ :reused-blocks result
               assert= (respo-md.util.core/scan-blocks after) (:blocks result)
             , &unit
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi)
           :tests $ [] $ %{} 'TestEntry (:name |keeps-incremental-option-semantics)
             :code $ quote $ test-option-block-boundaries!
             :tags $ #{} :js-only :option-migration
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns respo-md.perf-test
-          :require
-            respo-md.util.core :refer $ parse-markdown parse-markdown-incremental update-draft-state
-            respo-md.comp.md :refer $ resolve-render-blocks
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns respo-md.perf-test $ :require
+          respo-md.util.core :refer $ parse-markdown parse-markdown-incremental update-draft-state
+          respo-md.comp.md :refer $ resolve-render-blocks
     'respo-md.schema $ %{} 'FileEntry
       :defs $ {}
-        'DemoStore $ %{} 'CodeEntry (:doc |)
+        'DemoStore $ %{} 'CodeEntry
           :code $ quote $ defstruct DemoStore
             :states $ Map respo.schema/CoordKey StateNode
-          :examples $ []
           :schema $ quote StructDef
         'Op $ %{} 'CodeEntry
           :doc "|Dispatch Op of the demo app, bound to the :dispatch-op type slot."
           :code $ quote $ defenum Op
             :states (List respo.schema/CoordKey) respo-md.util.core/DemoState
             :hydrate-storage EdnValue
-          :examples $ []
           :schema $ quote EnumDef
-        'StateNode $ %{} 'CodeEntry (:doc |)
+        'StateNode $ %{} 'CodeEntry
           :code $ quote $ defunion StateNode respo-md.util.core/DemoState (List respo.schema/CoordKey) (Map respo.schema/CoordKey StateNode)
-          :examples $ []
           :schema $ quote UnionDef
-        'read-field $ %{} 'CodeEntry (:doc |)
+        'read-field $ %{} 'CodeEntry
           :code $ quote $ defn read-field (value field)
             match (try-struct->map value)
               (:some m) (get m field)
@@ -955,7 +893,6 @@
                       try-decode-map-as value $ Map Dynamic Dynamic
                       (:ok m) (get m field)
                       (:err _) (raise "|[Markdown] expected Struct or Map")
-          :examples $ []
           :schema $ quote $ Fn Container Tag
             -> $ Option Dynamic
             :generics Container
@@ -1017,16 +954,15 @@
                   read-field ([]) :field
                   fn (error) error
               :tags $ #{} :option-migration :unit
-        'store $ %{} 'CodeEntry (:doc |)
+        'store $ %{} 'CodeEntry
           :code $ quote $ def store
             DemoStore :states $ {}
-          :examples $ []
           :schema $ quote DemoStore
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns respo-md.schema
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns respo-md.schema
     'respo-md.test $ %{} 'FileEntry
       :defs $ {}
-        'assert= $ %{} 'CodeEntry (:doc |)
+        'assert= $ %{} 'CodeEntry
           :code $ quote $ defn assert= (label expected actual)
             if (&= expected actual)
               println $ str "|[ok] " label
@@ -1035,22 +971,19 @@
                 println $ str "|  expected: " expected
                 println $ str "|  actual:   " actual
                 raise $ str "|Test failed: " label
-          :examples $ []
           :schema $ quote $ Fn String A B (-> Unit) (:generics A B) (:features :io)
-        'main! $ %{} 'CodeEntry (:doc |)
+        'main! $ %{} 'CodeEntry
           :code $ quote $ defn main! () (test-escape-html!) (test-normalize-math!) (test-mathml-markup!) (test-inline-non-string!) (println "|All math tests passed.")
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi)
-        'test-escape-html! $ %{} 'CodeEntry (:doc |)
+        'test-escape-html! $ %{} 'CodeEntry
           :code $ quote $ defn test-escape-html! ()
             assert= |&amp; $ escape-html |&
             assert= |&lt; $ escape-html |<
             assert= |&gt; $ escape-html |>
             assert= | $ escape-html |
             println "|test-escape-html! done"
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi)
-        'test-inline-non-string! $ %{} 'CodeEntry (:doc |)
+        'test-inline-non-string! $ %{} 'CodeEntry
           :code $ quote $ defn test-inline-non-string! ()
             let
                 foreign-value $ js-object $ :message |unexpected
@@ -1058,9 +991,8 @@
               assert= ([]) actual
               println "|test-inline-non-string! done"
             , &unit
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi)
-        'test-mathml-markup! $ %{} 'CodeEntry (:doc |)
+        'test-mathml-markup! $ %{} 'CodeEntry
           :code $ quote $ defn test-mathml-markup! ()
             assert= |<math><mrow><mn>42</mn></mrow></math> $ mathml-markup |42 false
             assert= |<math><mrow><mi>x</mi></mrow></math> $ mathml-markup |x false
@@ -1121,26 +1053,22 @@
               [] (respo-md.util.math/math-environment-html |matrix |x) |
               respo-md.util.math/parse-math-environment |{matrix}x
             println "|test-mathml-markup! done"
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi)
-        'test-normalize-math! $ %{} 'CodeEntry (:doc |)
+        'test-normalize-math! $ %{} 'CodeEntry
           :code $ quote $ defn test-normalize-math! ()
             assert= |a+b $ normalize-math-source "|  a+b  "
             assert= |ab $ normalize-math-source "|  a \n b  "
             println "|test-normalize-math! done"
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi)
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns respo-md.test
-          :require
-            respo-md.util.math :refer $ escape-html normalize-math-source mathml-markup
-            respo-md.util.core :refer $ split-line
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns respo-md.test $ :require
+          respo-md.util.math :refer $ escape-html normalize-math-source mathml-markup
+          respo-md.util.core :refer $ split-line
     'respo-md.util.core $ %{} 'FileEntry
       :defs $ {}
         'BlockBufferValue $ %{} 'CodeEntry
           :doc "|Internal scanner buffer values: text/code strings, numeric indentation width, or table rows. Does not describe arbitrary externally supplied Markdown blocks."
           :code $ quote $ defunion BlockBufferValue String Number (List String)
-          :examples $ []
           :schema $ quote UnionDef
         'BlockToken $ %{} 'CodeEntry
           :doc "|Named blocks returned by scan-blocks: text and math contain List<String>, code contains List<CodeLine>, and table contains List<List<String>>. The legacy split-block API remains anonymous."
@@ -1149,34 +1077,27 @@
             :code $ List CodeLine
             :math $ List String
             :table $ List $ List String
-          :examples $ []
           :schema $ quote EnumDef
         'CodeLine $ %{} 'CodeEntry
           :doc "|Code fence content is text. A leading number is the legacy indentation marker."
           :code $ quote $ defunion CodeLine String Number
-          :examples $ []
           :schema $ quote UnionDef
         'DemoState $ %{} 'CodeEntry
           :doc "|Typed state kept outside the VDOM tree for the Markdown demo."
           :code $ quote $ defstruct DemoState (:draft String) (:text String) (:parse-result respo-md.util.core/ParserResult)
-          :examples $ []
           :schema $ quote StructDef
-        'InlineMath $ %{} 'CodeEntry (:doc |)
+        'InlineMath $ %{} 'CodeEntry
           :code $ quote $ defstruct InlineMath (:formula String) (:rest-line String)
-          :examples $ []
           :schema $ quote StructDef
-        'InlineStar $ %{} 'CodeEntry (:doc |)
+        'InlineStar $ %{} 'CodeEntry
           :code $ quote $ defenum InlineStar (:literal) (:emphasis String String) (:italic String String)
-          :examples $ []
           :schema $ quote EnumDef
         'InlineToken $ %{} 'CodeEntry (:doc "|Typed payloads emitted to the inline renderer.")
           :code $ quote $ defenum InlineToken (:text String) (:code String) (:math String) (:url String) (:link String) (:image String) (:emphasis String) (:italic String)
-          :examples $ []
           :schema $ quote EnumDef
         'ParseMode $ %{} 'CodeEntry (:doc "|Describes how a parser result was produced.")
           :code $ quote $ def ParseMode
             defenum ParseMode (:full) (:incremental Number Number) (:fallback)
-          :examples $ []
           :schema $ quote EnumDef
         'ParserResult $ %{} 'CodeEntry
           :doc "|Typed public result shared by the incremental parser and Markdown components."
@@ -1187,22 +1108,19 @@
             :scanned-lines Number
             :incremental? Bool
             :mode respo-md.util.core/ParseMode
-          :examples $ []
           :schema $ quote StructDef
-        'ScanResult $ %{} 'CodeEntry (:doc |)
+        'ScanResult $ %{} 'CodeEntry
           :code $ quote $ defstruct ScanResult
             :blocks $ List BlockToken
             :reused-blocks Number
             :reparsed-blocks Number
             :scanned-lines Number
             :incremental? Bool
-          :examples $ []
           :schema $ quote StructDef
-        'anonymous-block $ %{} 'CodeEntry (:doc |)
+        'anonymous-block $ %{} 'CodeEntry
           :code $ quote $ defn anonymous-block (mode buffer) (typed-block mode buffer)
-          :examples $ []
           :schema $ quote $ Fn Tag (List BlockBufferValue) (-> BlockToken)
-        'anonymous-inline-token $ %{} 'CodeEntry (:doc |)
+        'anonymous-inline-token $ %{} 'CodeEntry
           :code $ quote $ defn anonymous-inline-token (tag value)
             match tag
               :text $ InlineToken :text value
@@ -1214,7 +1132,6 @@
               :emphasis $ InlineToken :emphasis value
               :italic $ InlineToken :italic value
               _ $ InlineToken :text value
-          :examples $ []
           :schema $ quote $ Fn Tag String (-> InlineToken)
         'append-blocks $ %{} 'CodeEntry
           :doc "|Appends parsed blocks without rebuilding the reused prefix."
@@ -1223,7 +1140,6 @@
               (:none) acc
               (:some block rest-blocks)
                 recur (&list:append acc block) rest-blocks
-          :examples $ []
           :schema $ quote $ Fn (List Dynamic) (List Dynamic)
             -> $ List Dynamic
             :open :decode
@@ -1262,12 +1178,11 @@
                 assert= 2 $ deref item
                 assert= ([] item) result
               :tags $ #{} :option-migration :unit
-        'coalesce $ %{} 'CodeEntry (:doc |)
+        'coalesce $ %{} 'CodeEntry
           :code $ quote $ defn coalesce (a b)
             if (nil? a) b a
-          :examples $ []
           :schema $ quote $ Fn Value Fallback (-> Dynamic) (:generics Value Fallback) (:open :decode)
-        'get0 $ %{} 'CodeEntry (:doc |)
+        'get0 $ %{} 'CodeEntry
           :code $ quote $ defn get0 (xs)
             match (js-nullish->option xs)
               (:none) None
@@ -1277,12 +1192,11 @@
                   (:none) None
                   (:some value)
                     Some $ contract/expect-string |RegExp.capture value
-          :examples $ []
           :schema $ quote $ Fn T
             -> $ Option String
             :generics T
             :features :js-ffi
-        'get1 $ %{} 'CodeEntry (:doc |)
+        'get1 $ %{} 'CodeEntry
           :code $ quote $ defn get1 (xs)
             match (js-nullish->option xs)
               (:none) None
@@ -1292,12 +1206,11 @@
                   (:none) None
                   (:some value)
                     Some $ contract/expect-string |RegExp.capture value
-          :examples $ []
           :schema $ quote $ Fn T
             -> $ Option String
             :generics T
             :features :js-ffi
-        'handle-inline-math $ %{} 'CodeEntry (:doc |)
+        'handle-inline-math $ %{} 'CodeEntry
           :code $ quote $ defn handle-inline-math (line)
             let
                 slash-matched $ .!match line peek-inline-math
@@ -1317,11 +1230,10 @@
                       rest-line $ &str:slice line $ + 2 dollar-end-idx
                     Some $ InlineMath :formula formula :rest-line rest-line
                   , None
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ Option InlineMath
             :features :js-ffi
-        'handle-inline-star $ %{} 'CodeEntry (:doc |)
+        'handle-inline-star $ %{} 'CodeEntry
           :code $ quote $ defn handle-inline-star (left)
             if (ignore-inline-star? left) (InlineStar :literal)
               if
@@ -1343,9 +1255,8 @@
                         rest-line $ &str:slice left $ + 1 (.len italic)
                       InlineStar :italic italic rest-line
                     InlineStar :literal
-          :examples $ []
           :schema $ quote $ Fn String (-> InlineStar) (:features :js-ffi)
-        'hydrate-demo-store $ %{} 'CodeEntry (:doc |)
+        'hydrate-demo-store $ %{} 'CodeEntry
           :code $ quote $ defn hydrate-demo-store (raw-store)
             let
                 store-map $ match
@@ -1368,16 +1279,14 @@
                   {} $ :data restored
                   Map respo.schema/CoordKey respo-md.schema/StateNode
               respo-md.schema/DemoStore :states next-states
-          :examples $ []
           :schema $ quote $ Fn EdnValue (-> respo-md.schema/DemoStore) (:features :js-ffi) (:open :decode)
-        'ignore-inline-star? $ %{} 'CodeEntry (:doc |)
+        'ignore-inline-star? $ %{} 'CodeEntry
           :code $ quote $ defn ignore-inline-star? (left)
             if (&= left |) true $ =
               .unwrap-or (first left) |
               , "| "
-          :examples $ []
           :schema $ quote $ Fn String (-> Bool) (:features :js-ffi)
-        'join-strings-dynamic $ %{} 'CodeEntry (:doc |)
+        'join-strings-dynamic $ %{} 'CodeEntry
           :code $ quote $ defn join-strings-dynamic (xs sep)
             let
                 n $ &list:count xs
@@ -1388,7 +1297,6 @@
                   str acc
                     if (= i 0) | sep
                     &list:nth xs i
-          :examples $ []
           :schema $ quote $ Fn (List T) String (-> String) (:generics T)
         'make-parser-result $ %{} 'CodeEntry
           :doc "|Converts an internal scan result into the typed parser result."
@@ -1400,20 +1308,17 @@
                 scanned-lines $ :scanned-lines raw
                 incremental? $ :incremental? raw
               &%{} ParserResult :blocks blocks :reused-blocks reused-blocks :reparsed-blocks reparsed-blocks :scanned-lines scanned-lines :incremental? incremental? :mode mode
-          :examples $ []
           :schema $ quote $ Fn ScanResult ParseMode (-> ParserResult)
-        'make-regexp $ %{} 'CodeEntry (:doc |)
+        'make-regexp $ %{} 'CodeEntry
           :code $ quote $ defn make-regexp (pattern flags) (calcit.js/new js/RegExp pattern flags)
-          :examples $ []
           :schema $ quote $ Fn String String (-> JsObject) (:features :js-ffi)
-        'map-indexed-dynamic $ %{} 'CodeEntry (:doc |)
+        'map-indexed-dynamic $ %{} 'CodeEntry
           :code $ quote $ defn map-indexed-dynamic (xs f)
             map
               range $ &list:count xs
               fn (i)
                 fn-type $ Fn Number $ -> U
                 f i $ &list:nth xs i
-          :examples $ []
           :schema $ quote $ Fn (List T)
             Fn Number T $ -> U
             -> $ List U
@@ -1427,7 +1332,7 @@
                 map-indexed-dynamic ([] |a |b)
                   fn (idx item) ([] idx item)
             :tags $ #{} :regression :unit
-        'math-block-close-content $ %{} 'CodeEntry (:doc |)
+        'math-block-close-content $ %{} 'CodeEntry
           :code $ quote $ defn math-block-close-content (line)
             let
                 trimmed $ trim line
@@ -1435,17 +1340,15 @@
                 &> (.len trimmed) 2
                 trim $ &str:slice trimmed 0 $ - (.len trimmed) 2
                 , |
-          :examples $ []
           :schema $ quote $ Fn String (-> String) (:features :js-ffi)
-        'math-block-close-line? $ %{} 'CodeEntry (:doc |)
+        'math-block-close-line? $ %{} 'CodeEntry
           :code $ quote $ defn math-block-close-line? (line)
             let
                 trimmed $ trim line
               or (&= trimmed |$$)
                 js-present? $ .!match trimmed pattern-math-block-close
-          :examples $ []
           :schema $ quote $ Fn String (-> Bool) (:features :js-ffi)
-        'math-block-open-content $ %{} 'CodeEntry (:doc |)
+        'math-block-open-content $ %{} 'CodeEntry
           :code $ quote $ defn math-block-open-content (line)
             let
                 trimmed $ trim line
@@ -1453,17 +1356,15 @@
                 &> (.len trimmed) 2
                 trim $ &str:slice trimmed 2
                 , |
-          :examples $ []
           :schema $ quote $ Fn String (-> String) (:features :js-ffi)
-        'math-block-open? $ %{} 'CodeEntry (:doc |)
+        'math-block-open? $ %{} 'CodeEntry
           :code $ quote $ defn math-block-open? (line)
             let
                 trimmed $ trim line
               or (&= trimmed |$$)
                 js-present? $ .!match trimmed pattern-math-block-open
-          :examples $ []
           :schema $ quote $ Fn String (-> Bool) (:features :js-ffi)
-        'math-block-single-line-content $ %{} 'CodeEntry (:doc |)
+        'math-block-single-line-content $ %{} 'CodeEntry
           :code $ quote $ defn math-block-single-line-content (line)
             let
                 trimmed $ trim line
@@ -1475,9 +1376,8 @@
                 if (js-present? matched)
                   trim $ .unwrap $ get1 matched
                   , |
-          :examples $ []
           :schema $ quote $ Fn String (-> String) (:features :js-ffi)
-        'math-block-single-line? $ %{} 'CodeEntry (:doc |)
+        'math-block-single-line? $ %{} 'CodeEntry
           :code $ quote $ defn math-block-single-line? (line)
             let
                 trimmed $ trim line
@@ -1485,9 +1385,8 @@
                 and (starts-with? trimmed |$$) (ends-with? trimmed |$$)
                   &> (.len trimmed) 4
                 js-present? $ .!match trimmed peek-math-block-single-line
-          :examples $ []
           :schema $ quote $ Fn String (-> Bool) (:features :js-ffi)
-        'normalize-block-token $ %{} 'CodeEntry (:doc |)
+        'normalize-block-token $ %{} 'CodeEntry
           :code $ quote $ defn normalize-block-token (block)
             match (try-decode-map-as block BlockToken)
               (:ok token) token
@@ -1521,7 +1420,6 @@
                           (:err _) (raise "|Invalid Markdown table block lines")
                       _ $ raise "|Invalid Markdown block"
                   raise "|Invalid Markdown block"
-          :examples $ []
           :schema $ quote $ Fn CachedBlock (-> BlockToken) (:generics CachedBlock) (:open :decode)
         'parse-markdown $ %{} 'CodeEntry
           :doc "|Creates a parser result suitable for passing to comp-md-block via options :parse-result."
@@ -1532,7 +1430,6 @@
                   .len $ split-lines text
                   , :incremental? false
               make-parser-result raw $ ParseMode :full
-          :examples $ []
           :schema $ quote $ Fn String (-> ParserResult) (:features :js-ffi)
         'parse-markdown-incremental $ %{} 'CodeEntry
           :doc "|Continues a parser result and returns only the changed suffix statistics."
@@ -1552,45 +1449,35 @@
                   ParseMode :incremental (:reused-blocks raw) (:reparsed-blocks raw)
                   ParseMode :fallback
               make-parser-result raw mode
-          :examples $ []
           :schema $ quote $ Fn String String ParserResult (-> ParserResult) (:features :js-ffi)
-        'pattern-indented-code $ %{} 'CodeEntry (:doc |)
+        'pattern-indented-code $ %{} 'CodeEntry
           :code $ quote $ def pattern-indented-code (respo-md.util.core/make-regexp "|^(\\s+)```" |)
-          :examples $ []
           :schema $ quote JsObject
-        'pattern-math-block-close $ %{} 'CodeEntry (:doc |)
+        'pattern-math-block-close $ %{} 'CodeEntry
           :code $ quote $ def pattern-math-block-close (respo-md.util.core/make-regexp |\\\]$ |)
-          :examples $ []
           :schema $ quote JsObject
-        'pattern-math-block-open $ %{} 'CodeEntry (:doc |)
+        'pattern-math-block-open $ %{} 'CodeEntry
           :code $ quote $ def pattern-math-block-open (respo-md.util.core/make-regexp |^\\\[ |)
-          :examples $ []
           :schema $ quote JsObject
-        'peek-emphasis $ %{} 'CodeEntry (:doc |)
+        'peek-emphasis $ %{} 'CodeEntry
           :code $ quote $ def peek-emphasis (respo-md.util.core/make-regexp "|^(.+)\\*\\*" |)
-          :examples $ []
           :schema $ quote JsObject
-        'peek-image $ %{} 'CodeEntry (:doc |)
+        'peek-image $ %{} 'CodeEntry
           :code $ quote $ def peek-image (respo-md.util.core/make-regexp "|^\\!\\[[^\\]]*\\]\\([^\\)]+\\)" |g)
-          :examples $ []
           :schema $ quote JsObject
-        'peek-inline-math $ %{} 'CodeEntry (:doc |)
+        'peek-inline-math $ %{} 'CodeEntry
           :code $ quote $ def peek-inline-math (respo-md.util.core/make-regexp "|^\\\\\\((.+?)\\\\\\)" |)
-          :examples $ []
           :schema $ quote JsObject
-        'peek-italic $ %{} 'CodeEntry (:doc |)
+        'peek-italic $ %{} 'CodeEntry
           :code $ quote $ def peek-italic (respo-md.util.core/make-regexp "|^([^*/]+)\\*" |)
-          :examples $ []
           :schema $ quote JsObject
-        'peek-link $ %{} 'CodeEntry (:doc |)
+        'peek-link $ %{} 'CodeEntry
           :code $ quote $ def peek-link (respo-md.util.core/make-regexp "|^\\[[^\\]]+\\]\\([^\\)]+\\)" |)
-          :examples $ []
           :schema $ quote JsObject
-        'peek-math-block-single-line $ %{} 'CodeEntry (:doc |)
+        'peek-math-block-single-line $ %{} 'CodeEntry
           :code $ quote $ def peek-math-block-single-line (respo-md.util.core/make-regexp "|^\\\\\\[(.*)\\\\\\]$" |)
-          :examples $ []
           :schema $ quote JsObject
-        'read-demo-state $ %{} 'CodeEntry (:doc |)
+        'read-demo-state $ %{} 'CodeEntry
           :code $ quote $ defn read-demo-state (value)
             match
               if (nil? value) (Result :ok &unit) (Result :err &unit)
@@ -1624,9 +1511,8 @@
                           (:err _) (parse-markdown draft)
                       (:none) (parse-markdown draft)
                   DemoState :draft draft :text text :parse-result parsed
-          :examples $ []
           :schema $ quote $ Fn T (-> DemoState) (:generics T) (:features :js-ffi) (:open :decode)
-        'scan-block-iter $ %{} 'CodeEntry (:doc |)
+        'scan-block-iter $ %{} 'CodeEntry
           :code $ quote $ defn scan-block-iter (emit lines acc buffer mode)
             if (empty? lines)
               if (empty? buffer) acc $ &list:append acc $ emit mode buffer
@@ -1735,7 +1621,6 @@
                       []
                       , :empty
                   _ $ raise $ str "|Strange splitting mode: " mode
-          :examples $ []
           :schema $ quote $ Fn
             Fn Tag (List BlockBufferValue) (-> T)
             List String
@@ -1749,11 +1634,10 @@
           :doc "|Parse Markdown into named BlockToken values. Text, code, math and table blocks keep their typed payloads; use split-block for the legacy anonymous representation."
           :code $ quote $ defn scan-blocks (text)
             scan-block-iter typed-block (split-lines text) ([]) ([]) :empty
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ List BlockToken
             :features :js-ffi
-        'scan-inline $ %{} 'CodeEntry (:doc |)
+        'scan-inline $ %{} 'CodeEntry
           :code $ quote $ defn scan-inline (line emit)
             match (try-decode-map-as line String)
               (:ok line)
@@ -1762,13 +1646,12 @@
                 do
                   js/console.warn "|respo-markdown: ignored non-string inline Markdown"
                   []
-          :examples $ []
           :schema $ quote $ Fn Input
             Fn Tag String $ -> T
             -> $ List T
             :generics Input T
             :features :js-ffi
-        'scan-inline-iter $ %{} 'CodeEntry (:doc |)
+        'scan-inline-iter $ %{} 'CodeEntry
           :code $ quote $ defn scan-inline-iter (emit acc line buffer mode)
             if (&= | line)
               if (&= | buffer) acc $ &list:append acc $ emit mode buffer
@@ -1856,7 +1739,6 @@
                       , left | :text
                     recur emit acc left (str buffer cursor) :code
                   _ $ raise $ str "|Unknown mode:" mode
-          :examples $ []
           :schema $ quote $ Fn
             Fn Tag String $ -> T
             List T
@@ -1864,10 +1746,9 @@
               -> $ List T
               :generics T
               :features :js-ffi
-        'split-block $ %{} 'CodeEntry (:doc |)
+        'split-block $ %{} 'CodeEntry
           :code $ quote $ defn split-block (text)
             split-block-iter (split-lines text) ([]) ([]) :empty
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ List BlockToken
             :features :js-ffi
@@ -1933,7 +1814,6 @@
                 ScanResult :blocks next-blocks :reused-blocks 0 :reparsed-blocks (.len next-blocks) :scanned-lines
                   .len $ split-lines new-text
                   , :incremental? false
-          :examples $ []
           :schema $ quote $ Fn String String (List CachedBlock) (-> ScanResult) (:generics CachedBlock) (:features :js-ffi) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |rejects-invalid-last-blocks)
             :code $ quote $ do
@@ -1951,40 +1831,35 @@
                   (fn () (fn-type (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
                 fn (error) error
             :tags $ #{} :option-migration :unit
-        'split-block-iter $ %{} 'CodeEntry (:doc |)
+        'split-block-iter $ %{} 'CodeEntry
           :code $ quote $ defn split-block-iter (lines acc buffer mode) (scan-block-iter anonymous-block lines acc buffer mode)
-          :examples $ []
           :schema $ quote $ Fn (List String) (List BlockToken) (List BlockBufferValue) Tag
             -> $ List BlockToken
             :features :js-ffi
-        'split-line $ %{} 'CodeEntry (:doc |)
+        'split-line $ %{} 'CodeEntry
           :code $ quote $ defn split-line (line) (scan-inline line anonymous-inline-token)
-          :examples $ []
           :schema $ quote $ Fn T
             -> $ List InlineToken
             :generics T
             :features :js-ffi
-        'split-line-iter $ %{} 'CodeEntry (:doc |)
+        'split-line-iter $ %{} 'CodeEntry
           :code $ quote $ defn split-line-iter (acc line buffer mode) (scan-inline-iter anonymous-inline-token acc line buffer mode)
-          :examples $ []
           :schema $ quote $ Fn (List InlineToken) String String Tag
             -> $ List InlineToken
             :features :js-ffi
-        'split-table-content $ %{} 'CodeEntry (:doc |)
+        'split-table-content $ %{} 'CodeEntry
           :code $ quote $ defn split-table-content (cursor)
             -> cursor
               &str:slice 1 $ dec $ .len cursor
               split ||
               map $ fn (x) (trim x)
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ List String
-        'table-line? $ %{} 'CodeEntry (:doc |)
+        'table-line? $ %{} 'CodeEntry
           :code $ quote $ defn table-line? (cursor)
             and (starts-with? cursor ||) (ends-with? cursor ||)
-          :examples $ []
           :schema $ quote $ Fn String (-> Bool) (:features :js-ffi)
-        'typed-block $ %{} 'CodeEntry (:doc |)
+        'typed-block $ %{} 'CodeEntry
           :code $ quote $ defn typed-block (mode buffer)
             match mode
               :text $ BlockToken :text $ decode-map-as buffer (List String)
@@ -1993,33 +1868,28 @@
               :table $ BlockToken :table $ decode-map-as buffer
                 List $ List String
               _ $ raise $ str "|Unknown Markdown block: " mode
-          :examples $ []
           :schema $ quote $ Fn Tag (List BlockBufferValue) (-> BlockToken)
-        'unwrap-option $ %{} 'CodeEntry (:doc |)
+        'unwrap-option $ %{} 'CodeEntry
           :code $ quote $ defn unwrap-option (o)
             match o
               (:some x) x
               (:none) (raise "|unexpected none")
-          :examples $ []
           :schema $ quote $ Fn (Option T) (-> T) (:generics T)
-        'unwrap-or $ %{} 'CodeEntry (:doc |)
+        'unwrap-or $ %{} 'CodeEntry
           :code $ quote $ defn unwrap-or (o d)
             match o
               (:some x) x
               (:none) d
-          :examples $ []
           :schema $ quote $ Fn (Option T) T (-> T) (:generics T)
         'update-draft-state $ %{} 'CodeEntry
           :doc "|Updates the textarea draft and parser result as one state transition."
           :code $ quote $ defn update-draft-state (state next-draft)
             DemoState :draft next-draft :text (:text state) :parse-result $ parse-markdown-incremental (:draft state) next-draft $ :parse-result state
-          :examples $ []
           :schema $ quote $ Fn DemoState String (-> DemoState)
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns respo-md.util.core
-          :require
-            calcit.test :refer $ is
-            js-ffi.contract :as contract
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns respo-md.util.core $ :require
+          calcit.test :refer $ is
+          js-ffi.contract :as contract
     'respo-md.util.math $ %{} 'FileEntry
       :defs $ {}
         'escape-html $ %{} 'CodeEntry
@@ -2030,14 +1900,12 @@
                 text2 $ &str:replace text1 |< |&lt;
                 text3 $ &str:replace text2 |> |&gt;
               &str:replace text3 "|\"" |&quot;
-          :examples $ []
           :schema $ quote $ Fn String (-> String) (:features :js-ffi)
-        'function-command? $ %{} 'CodeEntry (:doc |)
+        'function-command? $ %{} 'CodeEntry
           :code $ quote $ defn function-command? (name)
             or (&= name |lim) (&= name |sin) (&= name |cos) (&= name |tan) (&= name |sinh) (&= name |cosh) (&= name |tanh) (&= name |ln) (&= name |log) (&= name |exp) (&= name |det) (&= name |gcd) (&= name |min) (&= name |max)
-          :examples $ []
           :schema $ quote $ Fn String (-> Bool)
-        'greek-command $ %{} 'CodeEntry (:doc |)
+        'greek-command $ %{} 'CodeEntry
           :code $ quote $ defn greek-command (name)
             match name
               |alpha $ Some "|α"
@@ -2082,7 +1950,6 @@
               |Psi $ Some "|Ψ"
               |Omega $ Some "|Ω"
               _ None
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ Option String
         'math-command-html $ %{} 'CodeEntry
@@ -2100,15 +1967,13 @@
                       str "|<mi mathvariant=\"normal\">" (escape-html name) |</mi>
                       match name (|int "|<mo>∫</mo>") (|iint "|<mo>∬</mo>") (|iiint "|<mo>∭</mo>") (|oint "|<mo>∮</mo>") (|sum "|<mo>∑</mo>") (|prod "|<mo>∏</mo>")
                         _ $ str |<mi> (escape-html name) |</mi>
-          :examples $ []
           :schema $ quote $ Fn String (-> String)
         'math-delimiter-html $ %{} 'CodeEntry
           :doc "|Wraps a single delimiter or operator character in a MathML operator node."
           :code $ quote $ defn math-delimiter-html (cursor)
             str |<mo> (escape-html cursor) |</mo>
-          :examples $ []
           :schema $ quote $ Fn String (-> String)
-        'math-environment-html $ %{} 'CodeEntry (:doc |)
+        'math-environment-html $ %{} 'CodeEntry
           :code $ quote $ defn math-environment-html (name source)
             if (matrix-environment? name)
               let[] (open-html close-html) (matrix-environment-delimiters name)
@@ -2123,13 +1988,11 @@
                       .unwrap-or (js-nullish->option close-html) |
                       , |</mrow>
               str |<mrow><mi>begin</mi><mi> (escape-html name) |</mi></mrow>
-          :examples $ []
           :schema $ quote $ Fn String String (-> String) (:features :js-ffi)
         'math-operator-char? $ %{} 'CodeEntry
           :doc "|Recognizes punctuation and operator glyphs that should render as MathML operator nodes."
           :code $ quote $ defn math-operator-char? (cursor)
             or (&= cursor |+) (&= cursor |-) (&= cursor |=) (&= cursor "|(") (&= cursor "|)") (&= cursor |[) (&= cursor |]) (&= cursor |,) (&= cursor |/) (&= cursor |:)
-          :examples $ []
           :schema $ quote $ Fn String (-> Bool)
           :tests $ [] $ %{} 'TestEntry (:name |recognizes-plus)
             :code $ quote $ assert= true (math-operator-char? |+)
@@ -2137,7 +2000,6 @@
           :doc "|Recognizes LaTeX command names that represent operator/relation symbols (arrows, relations) and should render as MathML <mo> nodes rather than <mi> identifiers."
           :code $ quote $ defn math-operator-command? (name)
             or (&= name |pm) (&= name |neq) (&= name |to) (&= name |implies) (&= name |iff) (&= name |rightarrow) (&= name |Rightarrow) (&= name |leftarrow) (&= name |Leftarrow) (&= name |leftrightarrow) (&= name |mapsto) (&= name |gets) (&= name |longleftarrow) (&= name |longrightarrow) (&= name |uparrow) (&= name |downarrow) (&= name |longleftrightarrow) (&= name |nearrow) (&= name |searrow) (&= name |nwarrow) (&= name |swarrow) (&= name |updownarrow) (&= name |Longleftarrow) (&= name |Longrightarrow) (&= name |Uparrow) (&= name |Downarrow) (&= name |Leftrightarrow) (&= name |Longleftrightarrow) (&= name |Updownarrow) (&= name |longmapsto) (&= name |hookrightarrow) (&= name |hookleftarrow) (&= name |twoheadrightarrow) (&= name |twoheadleftarrow) (&= name |leftharpoonup) (&= name |rightharpoonup) (&= name |rightleftharpoonup) (&= name |rightleftharpoons) (&= name |nleftarrow) (&= name |nrightarrow) (&= name |nLeftarrow) (&= name |nRightarrow) (&= name |nleftrightarrow) (&= name |nLeftrightarrow)
-          :examples $ []
           :schema $ quote $ Fn String (-> Bool)
         'mathml-markup $ %{} 'CodeEntry
           :doc "|Converts a math source fragment into a lightweight MathML tree string suitable for browser-native rendering."
@@ -2145,9 +2007,8 @@
             let[] (body rest-line)
               parse-math-row (normalize-math-source source) None
               str |<math><mrow> body |</mrow></math>
-          :examples $ []
           :schema $ quote $ Fn String Bool (-> String)
-        'matrix-environment-delimiters $ %{} 'CodeEntry (:doc |)
+        'matrix-environment-delimiters $ %{} 'CodeEntry
           :code $ quote $ defn matrix-environment-delimiters (name)
             match name
               |pmatrix $ [] "|<mo>(</mo>" "|<mo>)</mo>"
@@ -2157,15 +2018,13 @@
               |Vmatrix $ [] "|<mo>‖</mo>" "|<mo>‖</mo>"
               |cases $ [] |<mo>{</mo> nil
               _ $ [] nil nil
-          :examples $ []
           :schema $ quote $ Fn T
             -> $ Tuple (JsNullish String) (JsNullish String)
             :generics T
             :features :js-ffi
-        'matrix-environment? $ %{} 'CodeEntry (:doc |)
+        'matrix-environment? $ %{} 'CodeEntry
           :code $ quote $ defn matrix-environment? (name)
             or (&= name |matrix) (&= name |pmatrix) (&= name |bmatrix) (&= name |Bmatrix) (&= name |vmatrix) (&= name |Vmatrix) (&= name |smallmatrix) (&= name |aligned) (&= name |cases)
-          :examples $ []
           :schema $ quote $ Fn String (-> Bool)
         'normalize-math-source $ %{} 'CodeEntry
           :doc "|Normalizes multi-line math input into a single trimmed line before tokenization."
@@ -2174,9 +2033,8 @@
               map $ fn (line) (trim line)
               respo-md.util.core/join-strings-dynamic |
               trim
-          :examples $ []
           :schema $ quote $ Fn String (-> String)
-        'operator-command $ %{} 'CodeEntry (:doc |)
+        'operator-command $ %{} 'CodeEntry
           :code $ quote $ defn operator-command (name)
             match name
               |cdot $ Some "|⋅"
@@ -2262,10 +2120,9 @@
               |ldots $ Some "|…"
               |cdots $ Some "|⋯"
               _ None
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ Option String
-        'parse-command-name $ %{} 'CodeEntry (:doc |)
+        'parse-command-name $ %{} 'CodeEntry
           :code $ quote $ defn parse-command-name (line)
             let
                 matched $ .!match line peek-command-name
@@ -2274,11 +2131,10 @@
                     name $ .unwrap $ get1 matched
                   [] name $ &str:slice line $ .len name
                 [] nil line
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ Tuple (JsNullish String) String
             :features :js-ffi
-        'parse-math-arg $ %{} 'CodeEntry (:doc |)
+        'parse-math-arg $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-arg (line)
             if (&= | line) ([] |<mrow></mrow> line)
               if
@@ -2290,11 +2146,10 @@
                   [] (str |<mrow> body |</mrow>)
                     if (&= | rest-line) rest-line $ &str:slice rest-line 1
                 parse-math-atom line
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ List String
             :features :js-ffi
-        'parse-math-atom $ %{} 'CodeEntry (:doc |)
+        'parse-math-atom $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-atom (line)
             if (&= | line) ([] || line)
               let
@@ -2324,7 +2179,6 @@
                   true $ []
                     str |<mi> (escape-html cursor) |</mi>
                     , left
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ List String
             :features :js-ffi
@@ -2391,11 +2245,10 @@
                           escape-html $ .unwrap-or (.first rest-line) |
                           , |</mi>
                         &str:slice rest-line 1
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ List String
             :features :js-ffi
-        'parse-math-environment $ %{} 'CodeEntry (:doc |)
+        'parse-math-environment $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-environment (line)
             let[] (name rest-line) (parse-math-raw-group line)
               match (js-nullish->option name)
@@ -2410,19 +2263,17 @@
                         [] (math-environment-html name source) next-rest
                       [] (math-environment-html name rest-line) |
                 (:none) ([] |<mi>begin</mi> line)
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ List String
             :features :js-ffi
-        'parse-math-over-arg $ %{} 'CodeEntry (:doc |)
+        'parse-math-over-arg $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-over-arg (line mark)
             let[] (content rest-line) (parse-math-arg line)
               [] (str "|<mover accent=\"true\">" content |<mo> mark |</mo></mover>) rest-line
-          :examples $ []
           :schema $ quote $ Fn String String
             -> $ List String
             :features :js-ffi
-        'parse-math-raw-group $ %{} 'CodeEntry (:doc |)
+        'parse-math-raw-group $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-raw-group (line)
             if
               or (&= | line)
@@ -2434,11 +2285,10 @@
                   [] (&str:slice line 1 end-index)
                     &str:slice line $ + end-index 1
                   [] nil line
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ Tuple (JsNullish String) String
             :features :js-ffi
-        'parse-math-root-index $ %{} 'CodeEntry (:doc |)
+        'parse-math-root-index $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-root-index (line)
             if
               and
@@ -2448,17 +2298,15 @@
                 parse-math-row (&str:slice line 1) (Some |])
                 [] body $ if (&= | rest-line) rest-line $ &str:slice rest-line 1
               [] nil line
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ Tuple (JsNullish String) String
             :features :js-ffi
         'parse-math-row $ %{} 'CodeEntry
           :doc "|Consumes a sequence of math atoms until the source ends or a stop delimiter is reached."
           :code $ quote $ defn parse-math-row (line stop-char) (parse-math-row-iter line stop-char |)
-          :examples $ []
           :schema $ quote $ Fn String (Option String)
             -> $ List String
-        'parse-math-row-iter $ %{} 'CodeEntry (:doc |)
+        'parse-math-row-iter $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-row-iter (line stop-char acc)
             if (&= | line) ([] acc line)
               let
@@ -2469,11 +2317,10 @@
                   [] acc line
                   let[] (unit-html rest-line) (parse-math-unit line)
                     recur rest-line stop-char $ str acc unit-html
-          :examples $ []
           :schema $ quote $ Fn String (Option String) String
             -> $ List String
             :features :js-ffi
-        'parse-math-script $ %{} 'CodeEntry (:doc |)
+        'parse-math-script $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-script (base line)
             if (&= | line) ([] base line)
               match
@@ -2503,19 +2350,17 @@
                       [] (str |<msubsup> base sub sup |</msubsup>) rest2
                     [] (str |<msub> base sub |</msub>) rest1
                 _ $ [] base line
-          :examples $ []
           :schema $ quote $ Fn String String
             -> $ List String
             :features :js-ffi
-        'parse-math-styled-arg $ %{} 'CodeEntry (:doc |)
+        'parse-math-styled-arg $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-styled-arg (line variant)
             let[] (content rest-line) (parse-math-arg line)
               [] (str "|<mstyle mathvariant=\"" variant "|\">" content |</mstyle>) rest-line
-          :examples $ []
           :schema $ quote $ Fn String String
             -> $ List String
             :features :js-ffi
-        'parse-math-text-arg $ %{} 'CodeEntry (:doc |)
+        'parse-math-text-arg $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-text-arg (line operator?)
             let[] (content rest-line) (parse-math-raw-group line)
               match (js-nullish->option content)
@@ -2526,34 +2371,29 @@
                       str |<mtext> (escape-html content) |</mtext>
                     , rest-line
                 (:none) (parse-math-styled-arg line |normal)
-          :examples $ []
           :schema $ quote $ Fn String Bool
             -> $ List String
             :features :js-ffi
-        'parse-math-under-arg $ %{} 'CodeEntry (:doc |)
+        'parse-math-under-arg $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-under-arg (line mark)
             let[] (content rest-line) (parse-math-arg line)
               [] (str "|<munder accentunder=\"true\">" content |<mo> mark |</mo></munder>) rest-line
-          :examples $ []
           :schema $ quote $ Fn String String
             -> $ List String
             :features :js-ffi
-        'parse-math-unit $ %{} 'CodeEntry (:doc |)
+        'parse-math-unit $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-unit (line)
             let[] (base rest-line) (parse-math-atom line) (parse-math-script base rest-line)
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ List String
             :features :js-ffi
-        'peek-command-name $ %{} 'CodeEntry (:doc |)
+        'peek-command-name $ %{} 'CodeEntry
           :code $ quote $ def peek-command-name (respo-md.util.core/make-regexp "|^([A-Za-z]+)" |)
-          :examples $ []
           :schema $ quote JsObject
-        'peek-number $ %{} 'CodeEntry (:doc |)
+        'peek-number $ %{} 'CodeEntry
           :code $ quote $ def peek-number (respo-md.util.core/make-regexp "|^([0-9]+)" |)
-          :examples $ []
           :schema $ quote JsObject
-        'render-math-matrix-row $ %{} 'CodeEntry (:doc |)
+        'render-math-matrix-row $ %{} 'CodeEntry
           :code $ quote $ defn render-math-matrix-row (source)
             let
                 cells $ split source |&
@@ -2567,8 +2407,7 @@
                         , |</mrow></mtd>
                   , |
                 , |</mtr>
-          :examples $ []
           :schema $ quote $ Fn String (-> String) (:features :js-ffi)
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns respo-md.util.math
-          :require $ respo-md.util.core :refer $ get1
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns respo-md.util.math $ :require
+          respo-md.util.core :refer $ get1
