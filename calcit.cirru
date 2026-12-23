@@ -3,13 +3,13 @@
   :about "|Machine-generated snapshot. Do not edit directly — changes will be overwritten. Use `calcit query` to inspect and `calcit edit`/`calcit tree` to modify. Run `calcit docs agents --contract` before mutations; use `--full` for first orientation or changed contract digest. Manual edits must follow format and schema conventions, then run `calcit edit format`."
   :package |respo-md
   :entries $ {}
-    :default $ {} (:init-fn 'respo-md.main/main!) (:mode :js) (:reload-fn 'respo-md.main/reload!) (:target :browser)
-      :modules $ [] |respo.calcit/calcit.cirru |respo-ui.calcit/calcit.cirru |js-ffi/
+    :default $ {} (:init-fn 'respo-md.main/main!) (:reload-fn 'respo-md.main/reload!) (:target :browser)
+      :modules $ []
       :type-slots $ {} $ :dispatch-op 'respo-md.schema/Op
-    :perf-test $ {} (:init-fn 'respo-md.perf-test/main!) (:mode :js) (:reload-fn 'respo-md.perf-test/main!) (:target :node)
-      :modules $ [] |js-ffi/
-    :smoke-test $ {} (:init-fn 'respo-md.test/main!) (:mode :js) (:reload-fn 'respo-md.test/main!) (:target :node)
-      :modules $ [] |js-ffi/
+    :perf-test $ {} (:init-fn 'respo-md.perf-test/main!) (:reload-fn 'respo-md.perf-test/main!) (:target :node)
+      :modules $ []
+    :smoke-test $ {} (:init-fn 'respo-md.test/main!) (:reload-fn 'respo-md.test/main!) (:target :node)
+      :modules $ []
   :files $ {}
     'respo-md.comp.container $ %{} 'FileEntry
       :defs $ {}
