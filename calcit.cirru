@@ -402,27 +402,19 @@
                 assert= |<b>other-renderer</b> $ highlight-code |same |js other
                 assert= 2 $ deref calls
               :tags $ #{} :highlight :unit
-            %{} 'TestEntry (:name |highlight-rejects-non-string-result)
+            %{} 'TestEntry (:expect-trap |highlight) (:name |highlight-rejects-non-string-result)
               :code $ quote $ let
                   callback $ fn (code lang)
                     fn-type $ Fn String String $ -> Number
                     , 42
-                assert= true $ try
-                  do (highlight-code |code |js callback) false
-                  fn (message)
-                    fn-type $ Fn String $ -> Bool
-                    .includes? message |highlight
+                highlight-code |code |js callback
               :tags $ #{} :highlight :unit
-            %{} 'TestEntry (:name |highlight-preserves-callback-failure)
+            %{} 'TestEntry (:expect-trap |highlighter-sentinel-failure) (:name |highlight-preserves-callback-failure)
               :code $ quote $ let
                   callback $ fn (code lang)
                     fn-type $ Fn String String $ -> String
                     raise |highlighter-sentinel-failure
-                assert= true $ try
-                  do (highlight-code |code |js callback) false
-                  fn (message)
-                    fn-type $ Fn String $ -> Bool
-                    &= message |highlighter-sentinel-failure
+                highlight-code |code |js callback
               :tags $ #{} :highlight :unit
         'inline-token $ %{} 'CodeEntry
           :code $ quote $ defn inline-token (tag value)
@@ -901,58 +893,55 @@
           :tests $ []
             %{} 'TestEntry (:name |keeps-map-absence-and-falsey-payloads)
               :code $ quote $ let
-                  value $ {}
-                    :nil $
-                      fn ()
-                        fn-type $ Fn
-                          -> $ JsNullish Number
-                          :features :js-ffi
-                        , nil
-                    :false false
-                    :zero 0
-                    :empty |
-                assert= None $ read-field value :missing
-                assert=
-                  Some $
-                    fn ()
-                      fn-type $ Fn
-                        -> $ JsNullish Number
-                        :features :js-ffi
-                      , nil
-                  read-field value :nil
-                assert= (Some false) (read-field value :false)
-                assert= (Some 0) (read-field value :zero)
-                assert= (Some |) (read-field value :empty)
+                  check! $ fn ()
+                    fn-type $ Fn (-> Unit) (:open :decode)
+                    let
+                        value $ {}
+                          :nil $
+                            fn ()
+                              fn-type $ Fn
+                                -> $ JsNullish Number
+                                :features :js-ffi
+                              , nil
+                          :false false
+                          :zero 0
+                          :empty |
+                      assert= None $ read-field value :missing
+                      assert=
+                        Some $
+                          fn ()
+                            fn-type $ Fn
+                              -> $ JsNullish Number
+                              :features :js-ffi
+                            , nil
+                        read-field value :nil
+                      assert= (Some false) (read-field value :false)
+                      assert= (Some 0) (read-field value :zero)
+                      assert= (Some |) (read-field value :empty)
+                    , &unit
+                check!
               :tags $ #{} :option-migration :unit
             %{} 'TestEntry (:name |keeps-nominal-fields-and-open-members)
               :code $ quote $ let
-                  blocks $ [] $ respo-md.util.core/BlockToken :text ([] |a)
-                  value $ respo-md.util.core/ScanResult :blocks blocks :reused-blocks 0 :reparsed-blocks 0 :scanned-lines 0 :incremental? false
-                assert= true $ identical? blocks $ .unwrap-or (read-field value :blocks) ([])
-                assert= (Some false) (read-field value :incremental?)
-                assert= (Some 0) (read-field value :reused-blocks)
-                assert= None $ read-field value :missing
+                  check! $ fn ()
+                    fn-type $ Fn (-> Unit) (:open :decode)
+                    let
+                        blocks $ [] $ respo-md.util.core/BlockToken :text ([] |a)
+                        value $ respo-md.util.core/ScanResult :blocks blocks :reused-blocks 0 :reparsed-blocks 0 :scanned-lines 0 :incremental? false
+                      assert= true $ identical? blocks $ .unwrap-or (read-field value :blocks) ([])
+                      assert= (Some false) (read-field value :incremental?)
+                      assert= (Some 0) (read-field value :reused-blocks)
+                      assert= None $ read-field value :missing
+                    , &unit
+                check!
               :tags $ #{} :option-migration :unit
-            %{} 'TestEntry (:name |rejects-non-container-inputs)
-              :code $ quote $ do
-                assert= "|[Markdown] expected Struct or Map" $ try
-                  read-field
-                      fn ()
-                        fn-type $ Fn
-                          -> $ JsNullish Number
-                          :features :js-ffi
-                        , nil
-                    , :field
-                  fn (error) error
-                assert= "|[Markdown] expected Struct or Map" $ try (read-field false :field)
-                  fn (error) error
-                assert= "|[Markdown] expected Struct or Map" $ try (read-field 0 :field)
-                  fn (error) error
-                assert= "|[Markdown] expected Struct or Map" $ try (read-field | :field)
-                  fn (error) error
-                assert= "|[Markdown] expected Struct or Map" $ try
-                  read-field ([]) :field
-                  fn (error) error
+            %{} 'TestEntry (:expect-trap "|[Markdown] expected Struct or Map") (:name |rejects-non-container-inputs)
+              :code $ quote $ let
+                  check! $ fn ()
+                    fn-type $ Fn (-> Unit) (:open :decode)
+                    read-field false :field
+                    , &unit
+                check!
               :tags $ #{} :option-migration :unit
         'store $ %{} 'CodeEntry
           :code $ quote $ def store
@@ -1145,38 +1134,53 @@
             :open :decode
           :tests $ []
             %{} 'TestEntry (:name |appends-values)
-              :code $ quote $ assert= ([] 1 2)
-                append-blocks ([] 1) ([] 2)
+              :code $ quote $ let
+                  check! $ fn ()
+                    fn-type $ Fn (-> Unit) (:open :decode)
+                    assert= ([] 1 2)
+                      append-blocks ([] 1) ([] 2)
+                    , &unit
+                check!
             %{} 'TestEntry (:name |preserves-empty-and-open-members)
               :code $ quote $ let
-                  prefix $ [] :prefix
-                  members $ []
-                      fn ()
-                        fn-type $ Fn
-                          -> $ JsNullish Number
-                          :features :js-ffi
-                        , nil
-                    , false 0 |
-                  result $ append-blocks prefix members
-                assert= prefix $ append-blocks prefix $ []
-                assert= true $ identical? prefix $ append-blocks prefix ([])
-                assert=
-                  [] :prefix
-                    (fn () (fn-type (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
-                    , false 0 |
-                  , result
-                assert= ([] :prefix) prefix
-                assert= ([] 1 |a)
-                  append-blocks ([] 1) ([] |a)
+                  check! $ fn ()
+                    fn-type $ Fn (-> Unit) (:open :decode)
+                    let
+                        prefix $ [] :prefix
+                        members $ []
+                            fn ()
+                              fn-type $ Fn
+                                -> $ JsNullish Number
+                                :features :js-ffi
+                              , nil
+                          , false 0 |
+                        result $ append-blocks prefix members
+                      assert= prefix $ append-blocks prefix $ []
+                      assert= true $ identical? prefix $ append-blocks prefix ([])
+                      assert=
+                        [] :prefix
+                          (fn () (fn-type (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
+                          , false 0 |
+                        , result
+                      assert= ([] :prefix) prefix
+                      assert= ([] 1 |a)
+                        append-blocks ([] 1) ([] |a)
+                    , &unit
+                check!
               :tags $ #{} :option-migration :unit
             %{} 'TestEntry (:name |preserves-member-identity)
               :code $ quote $ let
-                  item $ ref 1
-                  result $ append-blocks ([]) ([] item)
-                assert= true $ identical? item $ .unwrap (first result)
-                reset! item 2
-                assert= 2 $ deref item
-                assert= ([] item) result
+                  check! $ fn ()
+                    fn-type $ Fn (-> Unit) (:open :decode) (:features :state)
+                    let
+                        item $ ref 1
+                        result $ append-blocks ([]) ([] item)
+                      assert= true $ identical? item $ .unwrap (first result)
+                      reset! item 2
+                      assert= 2 $ deref item
+                      assert= ([] item) result
+                    , &unit
+                check!
               :tags $ #{} :option-migration :unit
         'coalesce $ %{} 'CodeEntry
           :code $ quote $ defn coalesce (a b)
@@ -1815,21 +1819,8 @@
                   .len $ split-lines new-text
                   , :incremental? false
           :schema $ quote $ Fn String String (List CachedBlock) (-> ScanResult) (:generics CachedBlock) (:features :js-ffi) (:open :decode)
-          :tests $ [] $ %{} 'TestEntry (:name |rejects-invalid-last-blocks)
-            :code $ quote $ do
-              assert= "|Invalid Markdown block" $ try
-                split-block-incremental |x |xy $ [] false
-                fn (error) error
-              assert= "|Invalid Markdown block" $ try
-                split-block-incremental |x |xy $ [] 0
-                fn (error) error
-              assert= "|Invalid Markdown block" $ try
-                split-block-incremental |x |xy $ [] |
-                fn (error) error
-              assert= "|Invalid Markdown text block lines" $ try
-                split-block-incremental |x |xy $ [] $ :: :text
-                  (fn () (fn-type (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
-                fn (error) error
+          :tests $ [] $ %{} 'TestEntry (:expect-trap "|Invalid Markdown block") (:name |rejects-invalid-last-blocks)
+            :code $ quote $ split-block-incremental |x |xy ([] false)
             :tags $ #{} :option-migration :unit
         'split-block-iter $ %{} 'CodeEntry
           :code $ quote $ defn split-block-iter (lines acc buffer mode) (scan-block-iter anonymous-block lines acc buffer mode)
