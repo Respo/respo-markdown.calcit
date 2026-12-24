@@ -2,7 +2,7 @@
 
 Markdown 渲染与增量解析；Demo：<http://repo.respo-mvc.org/respo-markdown/>。
 
-在 [Calcit Viewer](https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/respo-markdown.calcit) 中在线浏览 `calcit.cirru` 源码。
+在 <a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/respo-markdown.calcit" target="_blank" rel="noopener noreferrer">Calcit Viewer</a> 中在线浏览 `calcit.cirru` 源码。
 
 ## Calcit 0.62.0-alpha.6
 
