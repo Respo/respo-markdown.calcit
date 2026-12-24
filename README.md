@@ -2,6 +2,8 @@
 
 Markdown 渲染与增量解析；Demo：<http://repo.respo-mvc.org/respo-markdown/>。
 
+在 [Calcit Viewer](https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/respo-markdown.calcit) 中在线浏览 `calcit.cirru` 源码。
+
 ## Calcit 0.62.0-alpha.6
 
 0.9.18 配对 Calcit / `@calcit/procs` 0.62.0-alpha.6、Respo 0.20.13、UI 0.16.15 和 JS-FFI 0.2.44。请重新安装依赖并生成 JS；现有 Markdown 渲染和存档合同保持。
