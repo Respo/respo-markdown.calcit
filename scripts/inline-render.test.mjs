@@ -1,11 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as c from "../js-out/calcit.core.mjs";
-import { comp_md, comp_md_block, resolve_render_blocks } from "../js-out/respo-md.comp.md.mjs";
+import {
+  MarkdownViewerPlugin_MarkdownViewerOps$impl$mode as viewerMode,
+  MarkdownViewerPlugin_MarkdownViewerOps$impl$preview$q as viewerPreview,
+  MarkdownViewerPlugin_MarkdownViewerOps$impl$raw$q as viewerRaw,
+  MarkdownViewerPlugin_MarkdownViewerOps$impl$source as viewerSource,
+  MarkdownViewerPlugin_MarkdownViewerOps$impl$toggle_source$bang as viewerToggleSource,
+  MarkdownViewerPlugin_MarkdownViewerOps$impl$with_highlight as viewerWithHighlight,
+  MarkdownViewerPlugin_MarkdownViewerOps$impl$with_title as viewerWithTitle,
+  MarkdownViewerPlugin_RespoPlugin$impl$ui as viewerUi,
+  comp_md,
+  comp_md_block,
+  resolve_render_blocks,
+  use_markdown_viewer,
+} from "../js-out/respo-md.comp.md.mjs";
+import { update_state_tree } from "../js-out/respo.cursor.mjs";
 import { make_string } from "../js-out/respo.render.html.mjs";
 import { BlockToken, DemoState, ParserResult, ScanResult, hydrate_demo_store, parse_markdown, parse_markdown_incremental, read_demo_state, scan_blocks, split_block, split_line, split_line_iter } from "../js-out/respo-md.util.core.mjs";
 import { escape_html } from "../js-out/respo-md.util.math.mjs";
-import { comp_container } from "../js-out/respo-md.comp.container.mjs";
+import { bind_demo_states, comp_container } from "../js-out/respo-md.comp.container.mjs";
 import { DemoStore, Op } from "../js-out/respo-md.schema.mjs";
 const toArr = (x) => (Array.isArray(x) ? x : x.toArray());
 const tagName = (t) => (typeof t === "symbol" ? t.description.replace(/^:/, "") : (t?.value ?? String(t)));
@@ -281,4 +295,57 @@ test("character append keeps math and fenced blank lines equivalent to full pars
       text = next;
     }
   }
+});
+
+test("use-markdown-viewer renders preview HTML and toggles to raw source via RespoPlugin .ui", () => {
+  const tags = c.init_tags(["states"]);
+  let store = c._$n__PCT__$M_(DemoStore, tags.states, c._$n__$M_());
+  let dispatched = 0;
+  const d = (op) => {
+    dispatched += 1;
+    assert.equal(enumTag(op), "states");
+    assert.equal(op.__enum, "respo-md.schema/Op");
+    const [cursor, nextState] = enumFields(op);
+    const nextStates = update_state_tree(field(store, tags.states), cursor, nextState);
+    store = c._$n__PCT__$M_(DemoStore, tags.states, nextStates);
+  };
+  const initial = "# Viewer 标题\n\n- **Bold** item\n\n```js\nconst n = 1;\n```";
+
+  const viewer0 = viewerWithHighlight(
+    viewerWithTitle(use_markdown_viewer(bind_demo_states(store), initial), "预览面板"),
+    (code, lang) => `<mark data-lang="${lang}">${escape_html(code)}</mark>`,
+  );
+  assert.equal(viewerSource(viewer0), initial);
+  assert.equal(enumTag(viewerMode(viewer0)), "preview");
+  assert.equal(viewerPreview(viewer0), true);
+  assert.equal(viewerRaw(viewer0), false);
+
+  const previewHtml = make_string(viewerUi(viewer0));
+  assert.ok(previewHtml.includes("预览面板"));
+  assert.ok(previewHtml.includes("<h1"));
+  assert.ok(previewHtml.includes("Viewer 标题"));
+  assert.ok(previewHtml.includes("<b"));
+  assert.ok(previewHtml.includes('<mark data-lang="js">const n = 1;</mark>'));
+  assert.ok(previewHtml.includes('data-name="markdown-viewer-toggle"'));
+  assert.ok(previewHtml.includes('aria-pressed="false"'));
+
+  viewerToggleSource(viewer0, d);
+  assert.equal(dispatched, 1);
+
+  const viewer1 = viewerWithTitle(use_markdown_viewer(bind_demo_states(store), initial), "预览面板");
+  assert.equal(enumTag(viewerMode(viewer1)), "raw");
+  assert.equal(viewerRaw(viewer1), true);
+  const rawHtml = make_string(viewerUi(viewer1));
+  assert.ok(rawHtml.includes('data-name="markdown-viewer-raw"'));
+  assert.ok(rawHtml.includes('aria-pressed="true"'));
+  assert.ok(rawHtml.includes("# Viewer 标题"));
+  assert.ok(!rawHtml.includes("<h1"));
+});
+
+test("comp-container embeds 1-line MarkdownViewerPlugin and comp-back-top scroll hook", () => {
+  const tags = c.init_tags(["states"]);
+  const html = make_string(comp_container(c._$n__PCT__$M_(DemoStore, tags.states, c._$n__$M_()), null));
+  assert.ok(html.includes("1-Line MarkdownViewerPlugin"));
+  assert.ok(html.includes('data-name="markdown-viewer-toggle"'));
+  assert.ok(html.includes('data-name="back-top-hidden"'));
 });

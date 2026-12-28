@@ -4,6 +4,18 @@ Markdown 渲染与增量解析；Demo：<http://repo.respo-mvc.org/respo-markdow
 
 在 <a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/respo-markdown.calcit" target="_blank" rel="noopener noreferrer">Calcit Viewer</a> 中在线浏览 `calcit.cirru` 源码。
 
+## 0.9.30：`respo.hooks` 与 `use-markdown-viewer`
+
+0.9.30 升级到 Respo **0.21.0** 与 Respo UI **0.17.0**（Calcit `>=0.80.1`、Caps `0.3.1`），新增基于 `respo.hooks/use-state` 的多态 Markdown 预览/源码切换插件 `respo-md.comp.md/use-markdown-viewer`：
+
+- `use-markdown-viewer (states initial-markdown)` 返回实现 `respo.hooks/RespoPlugin`（`.ui`）与 `MarkdownViewerOps`（`.source`、`.set-source!`、`.mode`、`.raw?`、`.preview?`、`.set-mode!`、`.toggle-source!`、`.reset!`、`.with-highlight`、`.with-title`、`.with-class-name`）的具名 `MarkdownViewerPlugin`，一行代码即可嵌入带 Preview / Source 切换控件的 Markdown 面板。
+- `respo-md.comp.container/comp-container` 迁移到 `respo.hooks/bind-states-op`、`use-state`、`use-markdown-viewer`、`use-scroll` 与 `respo-ui.comp/comp-back-top`。
+- 既有 `comp-md`、`comp-md-block`、`scan-blocks`、`parse-markdown`、`parse-markdown-incremental` 与存档恢复接口保持 100% 向后兼容。
+
+```cirru.no-run
+.ui $ respo-md.comp.md/use-markdown-viewer (>> states :doc) "|# Title\n\n- **Preview** and raw toggle"
+```
+
 ## Calcit 0.62.0-alpha.6
 
 0.9.18 配对 Calcit / `@calcit/procs` 0.62.0-alpha.6、Respo 0.20.13、UI 0.16.15 和 JS-FFI 0.2.44。请重新安装依赖并生成 JS；现有 Markdown 渲染和存档合同保持。

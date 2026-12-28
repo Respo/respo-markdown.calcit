@@ -13,26 +13,64 @@
   :files $ {}
     'respo-md.comp.container $ %{} 'FileEntry
       :defs $ {}
+        'bind-demo-states $ %{} 'CodeEntry
+          :doc "|Bind `respo-md.schema/make-states-op` onto `DemoStore` `:states` for descendant hooks."
+          :code $ quote $ defn bind-demo-states (store)
+            bind-states-op (:states store) make-states-op
+          :schema $ quote $ Fn DemoStore (-> respo.schema/States) (:features :state)
+          :tests $ [] $ %{} 'TestEntry (:name |binds-states-op-with-viewer-and-scroll-hooks)
+            :code $ quote $ do (clear-all-ephemeral-refs!)
+              let
+                  *store $ ref $ DemoStore :states ({})
+                  d! $ fn (op)
+                    fn-type $ Fn Op (-> Unit) (:features :io :state)
+                    match op
+                      (:states cursor s)
+                        let
+                            next-states $ decode-map-as
+                              respo.cursor/update-state-tree (:states @*store) cursor s
+                              Map respo.schema/CoordKey StateNode
+                          reset! *store $ .assoc @*store :states next-states
+                          , &unit
+                      _ &unit
+                  opts $ -> (scroll-options) (.with-sticky-threshold 20)
+                let
+                    states0 $ bind-demo-states @*store
+                    viewer0 $ use-markdown-viewer (>> states0 :viewer) sample-viewer-markdown
+                    scroll0 $ use-scroll (>> states0 :page-scroll) opts
+                    back-top-hidden $ respo.render.html/make-string $ comp-back-top scroll0 None
+                  assert= false $ .scrolled? scroll0
+                  assert= true $ .includes? back-top-hidden "|data-name=\"back-top-hidden\""
+                  assert= (MarkdownViewerMode :preview) (.mode viewer0)
+                  .toggle-source! viewer0 d!
+                  sync-scroll-metrics! scroll0 120 1200 400 d!
+                let
+                    states1 $ bind-demo-states @*store
+                    viewer1 $ use-markdown-viewer (>> states1 :viewer) sample-viewer-markdown
+                    scroll1 $ use-scroll (>> states1 :page-scroll) opts
+                    viewer-html $ respo.render.html/make-string $ .ui viewer1
+                    back-top-visible $ respo.render.html/make-string $ comp-back-top scroll1 None
+                  assert= (MarkdownViewerMode :raw) (.mode viewer1)
+                  assert= true $ .includes? viewer-html |use-markdown-viewer
+                  assert= true $ .scrolled? scroll1
+                  assert= true $ .includes? back-top-visible "|aria-label=\"Back to top\""
+              clear-all-ephemeral-refs!
+            :tags $ #{} :hooks :unit
         'comp-container $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-container (store highlighter)
             let
-                states $ :states store
-                cursor $ match (get states :cursor)
-                  (:some v)
-                    match
-                      try-decode-map-as v $ List respo.schema/CoordKey
-                      (:ok c) c
-                      (:err _) ([])
-                  (:none) ([])
-                state $ match (get states :data)
-                  (:some v)
-                    match (try-decode-map-as v respo-md.util.core/DemoState)
-                      (:ok ds) ds
-                      (:err _) (respo-md.util.core/read-demo-state v)
-                  (:none) (respo-md.util.core/read-demo-state nil)
+                states $ bind-demo-states store
+                demo-slot $ use-state states respo-md.util.core/DemoState initial-state
+                state $ .get demo-slot
+                viewer $ ->
+                  use-markdown-viewer (>> states :viewer) sample-viewer-markdown
+                  .with-title "|1-Line MarkdownViewerPlugin"
+                  .with-highlight highlighter
+                page-scroll $ use-scroll (>> states :page-scroll) (scroll-options)
               div
-                {} (:class-name css/global)
-                  :style $ {} (:width |96%) (:margin "|0 auto") (:padding 8)
+                ->
+                  DomProps :class-name $ Some $ str-spaced css/global style-container
+                  .attach-behavior page-scroll
                 div
                   {} $ :class-name css/row-middle
                   img $ {}
@@ -43,7 +81,9 @@
                     {} $ :href |https://github.com/Respo/respo-markdown.calcit
                     <> |respo-markdown
                 div ({})
-                  comp-md-block "|Respo Markdown component renders Markdown text to virtual DOM in Respo. Require the code with\n\n```cirru\n:require\n  respo-md.comp.md :refer $ comp-md comp-md-block\n\ncomp-md \"|content\"\n\ncomp-md-block \"|content\\nnew line\" $ {}\n```\n" $ {}
+                  comp-md-block "|Respo Markdown component renders Markdown text to virtual DOM in Respo. Require the code with\n\n```cirru\n:require\n  respo-md.comp.md :refer $ comp-md comp-md-block use-markdown-viewer\n\ncomp-md \"|content\" $ {}\n\ncomp-md-block \"|content\\nnew line\" $ {}\n\n.ui $ use-markdown-viewer (>> states :doc) \"|# Interactive Markdown\"\n```\n" $ {}
+                space-y 40
+                div ({}) (.ui viewer)
                 space-y 40
                 div
                   {} $ :style $ {}
@@ -54,16 +94,16 @@
                       :style $ {} $ :width |100%
                       :value $ :text state
                       :placeholder "|text inline"
-                      :on-input $ fn (e d!)
-                        fn-type $ Fn respo.schema/RespoEvent
-                          Fn respo-md.schema/Op (-> Unit) (:features :io :state)
-                          -> Unit
-                          :features :io :state
-                        d! $ respo-md.schema/Op :states cursor $ respo-md.util.core/DemoState :draft (:draft state) :text
-                          if
-                            js-nullish? $ :value e
-                            , | $ str $ :value e
-                          , :parse-result (:parse-result state)
+                      :on-input $ fn (e d!) (fn-type respo.schema/EventHandler)
+                        let
+                            next-text $ if
+                              js-nullish? $ :value e
+                              , | $ str (:value e)
+                          .update! demo-slot
+                            fn (st)
+                              fn-type $ Fn respo-md.util.core/DemoState $ -> respo-md.util.core/DemoState
+                              .assoc st :text next-text
+                            , d!
                   div ({})
                     comp-md (:text state) ({})
                 space-y 40
@@ -77,42 +117,167 @@
                       :value $ :draft state
                       :class-name $ str-spaced css/textarea css/font-code!
                       :style $ {} (:height |100%) (:width |100%) (:font-size 13)
-                      :on-input $ fn (e d!)
-                        fn-type $ Fn respo.schema/RespoEvent
-                          Fn respo-md.schema/Op (-> Unit) (:features :io :state)
-                          -> Unit
-                          :features :io :state
+                      :on-input $ fn (e d!) (fn-type respo.schema/EventHandler)
                         let
                             next-draft $ if
                               js-nullish? $ :value e
                               , | $ str (:value e)
-                          d! $ respo-md.schema/Op :states cursor $ update-draft-state state next-draft
+                          .update! demo-slot
+                            fn (st)
+                              fn-type $ Fn respo-md.util.core/DemoState $ -> respo-md.util.core/DemoState
+                              update-draft-state st next-draft
+                            , d!
                   div
                     {} (:class-name css/flex)
                       :style $ {} $ :padding 8
                     comp-md-block (:draft state)
                       {} (:highlight highlighter) (:class-name |demo)
                         :parse-result $ :parse-result state
+                div ({}) (comp-back-top page-scroll None)
                 space-y 200
-          :schema $ quote $ Fn respo-md.schema/DemoStore
+          :schema $ quote $ Fn DemoStore
             Fn String String $ -> String
             -> respo.schema/Component
-            :features :js-ffi :state
+            :features :io :js-ffi :state
+          :tests $ [] $ %{} 'TestEntry (:name |renders-demo-container-with-viewer-and-scroll)
+            :code $ quote $ let
+                html $ respo.render.html/make-string $ comp-container
+                  DemoStore :states $ {}
+                  fn (code _lang)
+                    fn-type $ Fn String String $ -> String
+                    , code
+              assert= true $ .includes? html "|1-Line MarkdownViewerPlugin"
+              assert= true $ .includes? html "|data-name=\"markdown-viewer-toggle\""
+              assert= true $ .includes? html "|data-name=\"back-top-hidden\""
+            :tags $ #{} :hooks :js-only
         'initial-state $ %{} 'CodeEntry
           :code $ quote $ def initial-state
             respo-md.util.core/DemoState :draft | :text | :parse-result $ respo-md.util.core/parse-markdown |
           :schema $ quote respo-md.util.core/DemoState
+        'sample-viewer-markdown $ %{} 'CodeEntry
+          :code $ quote $ def sample-viewer-markdown "|### 1-Line `use-markdown-viewer` Hook\n\nEmbed a stateful **Preview / Source** toggle block with `respo.hooks`:\n\n```cirru\n.ui $ use-markdown-viewer (>> states :doc) initial-md\n```\n"
+          :schema $ quote String
+        'style-container $ %{} 'CodeEntry
+          :code $ quote $ defstyle style-container
+            {} $ |& $ {} (:width |96%) (:margin "|0 auto") (:padding |8px) (:max-height |100vh) (:overflow-y |auto)
+          :schema $ quote String
       :ns $ %{} 'NsEntry $ :code
         quote $ ns respo-md.comp.container $ :require
           respo.util.format :refer $ hsl
           respo-ui.core :as ui
           respo-ui.css :as css
           respo.comp.space :refer $ space-x space-y
-          respo-md.comp.md :refer $ comp-md comp-md-block
+          respo-md.comp.md :refer $ comp-md comp-md-block use-markdown-viewer MarkdownViewerMode
           respo-md.util.core :refer $ update-draft-state
-          respo.core :refer $ defcomp <> div span textarea input a img
+          respo.core :refer $ defcomp <> div span textarea input a img >>
+          respo.css :refer $ defstyle
+          respo.schema :refer $ DomProps
+          respo.hooks :refer $ bind-states-op use-state use-scroll scroll-options sync-scroll-metrics! clear-all-ephemeral-refs!
+          respo-ui.comp :refer $ comp-back-top
+          respo-md.schema :refer $ DemoStore Op StateNode make-states-op
     'respo-md.comp.md $ %{} 'FileEntry
       :defs $ {}
+        'MarkdownViewerMode $ %{} 'CodeEntry
+          :doc "|Display mode of a stateful Markdown viewer hook (:preview or :raw)."
+          :code $ quote $ defenum MarkdownViewerMode (:preview) (:raw)
+          :schema $ quote EnumDef
+        'MarkdownViewerOps $ %{} 'CodeEntry
+          :doc "|Polymorphic operations on a stateful Markdown preview/source viewer hook."
+          :code $ quote $ deftrait MarkdownViewerOps
+            .source $ Fn Self $ -> String
+            .set-source! $ Fn Self String
+              Fn *dispatch-op (-> Unit) (:features :io :state)
+              -> Unit
+              :features :io :state
+            .mode $ Fn Self $ -> respo-md.comp.md/MarkdownViewerMode
+            .raw? $ Fn Self $ -> Bool
+            .preview? $ Fn Self $ -> Bool
+            .set-mode! $ Fn Self respo-md.comp.md/MarkdownViewerMode
+              Fn *dispatch-op (-> Unit) (:features :io :state)
+              -> Unit
+              :features :io :state
+            .toggle-source! $ Fn Self
+              Fn *dispatch-op (-> Unit) (:features :io :state)
+              -> Unit
+              :features :io :state
+            .reset! $ Fn Self
+              Fn *dispatch-op (-> Unit) (:features :io :state)
+              -> Unit
+              :features :io :state
+            .with-highlight $ Fn Self
+              Fn String String $ -> String
+              -> Self
+            .with-title $ Fn Self String $ -> Self
+            .with-class-name $ Fn Self String $ -> Self
+          :schema $ quote Trait
+        'MarkdownViewerOptions $ %{} 'CodeEntry
+          :doc "|Presentation and syntax-highlighter configuration for `MarkdownViewerPlugin`."
+          :code $ quote $ defstruct MarkdownViewerOptions
+            :class-name $ Option String
+            :highlight $ Option $ Fn String String (-> String)
+            :preview-label String
+            :raw-label String
+            :title $ Option String
+          :schema $ quote StructDef
+        'MarkdownViewerPlugin $ %{} 'CodeEntry
+          :doc "|Stateful `RespoPlugin` handle returned by `use-markdown-viewer`, exposing `.ui` alongside `MarkdownViewerOps` (`.source`, `.set-source!`, `.mode`, `.raw?`, `.preview?`, `.set-mode!`, `.toggle-source!`, `.reset!`, `.with-highlight`, `.with-title`, `.with-class-name`)."
+          :code $ quote $ defstruct MarkdownViewerPlugin (:impls RespoPlugin MarkdownViewerOps)
+            :slot $ StateSlot MarkdownViewerState
+            :options MarkdownViewerOptions
+          :schema $ quote StructDef
+        'MarkdownViewerPlugin-MarkdownViewerOps $ %{} 'CodeEntry
+          :code $ quote $ defimpl MarkdownViewerPlugin MarkdownViewerOps
+            .source $ fn (self)
+              :source $ .get $ :slot self
+            .set-source! $ fn (self next-source d!)
+              .update! (:slot self)
+                fn (st)
+                  fn-type $ Fn MarkdownViewerState $ -> MarkdownViewerState
+                  .assoc st :source next-source
+                , d!
+            .mode $ fn (self)
+              if
+                :raw? $ .get $ :slot self
+                MarkdownViewerMode :raw
+                MarkdownViewerMode :preview
+            .raw? $ fn (self)
+              :raw? $ .get $ :slot self
+            .preview? $ fn (self)
+              not $ :raw? $ .get (:slot self)
+            .set-mode! $ fn (self next-mode d!)
+              let
+                  next-raw? $ match next-mode
+                    (:raw) true
+                    (:preview) false
+                .update! (:slot self)
+                  fn (st)
+                    fn-type $ Fn MarkdownViewerState $ -> MarkdownViewerState
+                    .assoc st :raw? next-raw?
+                  , d!
+            .toggle-source! $ fn (self d!)
+              .update! (:slot self)
+                fn (st)
+                  fn-type $ Fn MarkdownViewerState $ -> MarkdownViewerState
+                  .assoc st :raw? $ not $ :raw? st
+                , d!
+            .reset! $ fn (self d!)
+              .reset! (:slot self) d!
+            .with-highlight $ fn (self highlighter)
+              .assoc self :options $ .assoc (:options self) :highlight $ Some highlighter
+            .with-title $ fn (self title)
+              .assoc self :options $ .assoc (:options self) :title $ Some title
+            .with-class-name $ fn (self class-name)
+              .assoc self :options $ .assoc (:options self) :class-name $ Some class-name
+          :schema $ quote Impl
+        'MarkdownViewerPlugin-RespoPlugin $ %{} 'CodeEntry
+          :code $ quote $ defimpl MarkdownViewerPlugin RespoPlugin
+            .ui $ fn (self)
+              comp-markdown-viewer (:slot self) (:options self)
+          :schema $ quote Impl
+        'MarkdownViewerState $ %{} 'CodeEntry
+          :doc "|Cursor-addressed state stored by `use-markdown-viewer` via `respo.hooks/use-state`."
+          :code $ quote $ defstruct MarkdownViewerState (:source String) (:raw? Bool)
+          :schema $ quote StructDef
         'as-child-node $ %{} 'CodeEntry
           :code $ quote $ defn as-child-node (node) node
           :schema $ quote $ Fn respo.schema/ChildNode (-> respo.schema/ChildNode)
@@ -238,6 +403,60 @@
                       :inner-text $ str-spaced "|🌐" content
                       :target |_blank
           :schema $ quote $ Fn String (-> respo.schema/Element) (:features :js-ffi)
+        'comp-markdown-viewer $ %{} 'CodeEntry
+          :doc "|Internal component backing `MarkdownViewerPlugin` `.ui`."
+          :code $ quote $ defcomp comp-markdown-viewer (slot opts)
+            let
+                state $ .get slot
+                raw? $ :raw? state
+                source $ :source state
+                root-class $ match (:class-name opts)
+                  (:some extra) (str-spaced style-viewer-card extra)
+                  (:none) style-viewer-card
+                heading $ match (:title opts)
+                  (:some title) title
+                  (:none) |Markdown
+              div
+                {} (:class-name root-class) (:data-name |markdown-viewer)
+                div
+                  {} $ :class-name $ str-spaced css/row-parted style-viewer-toolbar
+                  div
+                    {} $ :class-name css/row-middle
+                    span
+                      {} $ :style $ {} (:font-weight |600)
+                      <> heading
+                    space-x 8
+                    div ({})
+                      comp-tag :info
+                        if raw? (:raw-label opts) (:preview-label opts)
+                        , None
+                  div
+                    {} $ :class-name css/row-middle
+                    button
+                      {} (:type |button) (:data-name |markdown-viewer-toggle)
+                        :aria-pressed $ if raw? |true |false
+                        :class-name css/button
+                        :on-click $ fn (_e d!) (fn-type respo.schema/EventHandler)
+                          .update! slot
+                            fn (st)
+                              fn-type $ Fn MarkdownViewerState $ -> MarkdownViewerState
+                              .assoc st :raw? $ not $ :raw? st
+                            , d!
+                      <> $ if raw? (:preview-label opts) (:raw-label opts)
+                div
+                  {} $ :class-name style-viewer-body
+                  if raw?
+                    pre $ {} (:data-name |markdown-viewer-raw)
+                      :class-name $ str-spaced css/font-code! style-viewer-raw
+                      :inner-text source
+                    div ({})
+                      match (:highlight opts)
+                        (:some highlighter)
+                          comp-md-block source $ {} $ :highlight highlighter
+                        (:none)
+                          comp-md-block source $ {}
+          :schema $ quote $ Fn (StateSlot MarkdownViewerState) MarkdownViewerOptions (-> respo.schema/Component) (:features :io :state)
+          :tags $ #{} :internal
         'comp-math-block $ %{} 'CodeEntry
           :doc "|Renders a block-level math fragment as native MathML inside a styled container."
           :code $ quote $ defcomp comp-math-block (lines)
@@ -350,6 +569,10 @@
                 _ $ raise "|Invalid Markdown block"
               raise "|Invalid Markdown block"
           :schema $ quote $ Fn Raw (-> BlockToken) (:generics Raw) (:open :decode)
+        'default-viewer-options $ %{} 'CodeEntry (:doc "|Default options for `MarkdownViewerPlugin`.")
+          :code $ quote $ def default-viewer-options
+            MarkdownViewerOptions :class-name None :highlight None :preview-label |Preview :raw-label |Source :title None
+          :schema $ quote MarkdownViewerOptions
         'highlight-code $ %{} 'CodeEntry
           :doc "|调用既有自定义高亮回调，并检查 HTML 结果为 String。内容可信度由调用者负责；不缓存回调结果，不用于默认纯文本路径。"
           :code $ quote $ defn highlight-code (content lang highlight-fn)
@@ -575,18 +798,123 @@
           :code $ quote $ defstyle style-paragraph
             {} $ |& $ {}
           :schema $ quote String
+        'style-viewer-body $ %{} 'CodeEntry
+          :code $ quote $ defstyle style-viewer-body
+            {} $ |& $ {} (:padding |12px)
+          :schema $ quote String
+        'style-viewer-card $ %{} 'CodeEntry
+          :code $ quote $ defstyle style-viewer-card
+            {} $ |& $ {}
+              :border $ str "|1px solid " $ hsl 0 0 88
+              :border-radius |8px
+              :background-color $ hsl 0 0 100
+              :overflow |hidden
+          :schema $ quote String
+        'style-viewer-raw $ %{} 'CodeEntry
+          :code $ quote $ defstyle style-viewer-raw
+            {} $ |& $ {} (:margin |0) (:padding |12px) (:border-radius |6px)
+              :background-color $ hsl 220 18 96
+              :white-space |pre-wrap
+              :word-break |break-word
+              :font-size |13px
+              :line-height |1.5
+          :schema $ quote String
+        'style-viewer-toolbar $ %{} 'CodeEntry
+          :code $ quote $ defstyle style-viewer-toolbar
+            {} $ |& $ {} (:padding "|8px 12px")
+              :border-bottom $ str "|1px solid " $ hsl 0 0 90
+              :background-color $ hsl 0 0 98
+          :schema $ quote String
+        'use-markdown-viewer $ %{} 'CodeEntry
+          :doc "|Create a stateful `MarkdownViewerPlugin` hook at `states` backed by `respo.hooks/use-state`, implementing `respo.hooks/RespoPlugin` (`.ui`) and `MarkdownViewerOps` (`.source`, `.set-source!`, `.mode`, `.raw?`, `.preview?`, `.set-mode!`, `.toggle-source!`, `.reset!`)."
+          :code $ quote $ defn use-markdown-viewer (states initial-markdown)
+            MarkdownViewerPlugin :slot
+              use-state states MarkdownViewerState $ MarkdownViewerState :source initial-markdown :raw? false
+              , :options default-viewer-options
+          :schema $ quote $ Fn StateInput String (-> MarkdownViewerPlugin) (:generics StateInput)
+          :tests $ [] $ %{} 'TestEntry (:name |polymorphic-viewer-plugin-and-sandbox-isolation)
+            :code $ quote $ let
+                sandbox $ make-hook-sandbox
+                d! $ .dispatcher sandbox
+                render-plugin $ fn (p)
+                  fn-type $ Fn P (-> respo.schema/Component) (:generics P)
+                    :where $ P RespoPlugin
+                    :features :io :state
+                  .ui p
+              let
+                  left $ ->
+                    use-markdown-viewer
+                      >> (.states sandbox) :left
+                      , "|# Left"
+                    .with-title "|Doc Left"
+                    .with-class-name |custom-viewer
+                  right $ use-markdown-viewer
+                    >> (.states sandbox) :right
+                    , "|# Right"
+                assert= "|# Left" $ .source left
+                assert= "|# Right" $ .source right
+                assert= (MarkdownViewerMode :preview) (.mode left)
+                assert= true $ .preview? left
+                assert= false $ .raw? left
+                .toggle-source! left d!
+              let
+                  left1 $ use-markdown-viewer
+                    >> (.states sandbox) :left
+                    , "|# Left"
+                assert= (MarkdownViewerMode :raw) (.mode left1)
+                .set-source! left1 "|## Updated Left" d!
+              assert= 2 $ .dispatch-count sandbox
+              let
+                  left2 $ ->
+                    use-markdown-viewer
+                      >> (.states sandbox) :left
+                      , "|# Left"
+                    .with-title "|Doc Left"
+                    .with-class-name |custom-viewer
+                  right2 $ use-markdown-viewer
+                    >> (.states sandbox) :right
+                    , "|# Right"
+                  raw-html $ respo.render.html/make-string $ render-plugin left2
+                assert= "|## Updated Left" $ .source left2
+                assert= (MarkdownViewerMode :raw) (.mode left2)
+                assert= true $ .raw? left2
+                assert= false $ .preview? left2
+                assert= true $ .includes? raw-html "|Doc Left"
+                assert= true $ .includes? raw-html |custom-viewer
+                assert= true $ .includes? raw-html "|data-name=\"markdown-viewer-toggle\""
+                assert= true $ .includes? raw-html "|aria-pressed=\"true\""
+                assert= true $ .includes? raw-html "|data-name=\"markdown-viewer-raw\""
+                assert= true $ .includes? raw-html "|## Updated Left"
+                assert= "|# Right" $ .source right2
+                assert= (MarkdownViewerMode :preview) (.mode right2)
+                .set-mode! left2 (MarkdownViewerMode :preview) d!
+              let
+                  left3 $ use-markdown-viewer
+                    >> (.states sandbox) :left
+                    , "|# Left"
+                assert= (MarkdownViewerMode :preview) (.mode left3)
+                assert= "|## Updated Left" $ .source left3
+                .reset! left3 d!
+              let
+                  left4 $ use-markdown-viewer
+                    >> (.states sandbox) :left
+                    , "|# Left"
+                assert= "|# Left" $ .source left4
+                assert= (MarkdownViewerMode :preview) (.mode left4)
+            :tags $ #{} :hooks :unit
       :ns $ %{} 'NsEntry $ :code
         quote $ ns respo-md.comp.md $ :require
           respo.util.format :refer $ hsl
           respo-ui.core :as ui
           respo-ui.css :as css
-          respo.core :refer $ defcomp div pre code span p h1 h2 h3 h4 img a <> style li create-element
-          respo.comp.space :refer $ =<
+          respo.core :refer $ defcomp div pre code span p h1 h2 h3 h4 img a <> style li create-element button >>
+          respo.comp.space :refer $ =< space-x
           respo-md.util.core :refer $ split-block scan-inline InlineToken get1 scan-blocks BlockToken
           respo.util.list :refer $ map-with-idx
           respo.css :refer $ defstyle
-          respo-ui.comp :refer $ comp-cirru-snippet comp-snippet
+          respo-ui.comp :refer $ comp-cirru-snippet comp-snippet comp-tag
           respo-md.util.math :refer $ mathml-markup
+          respo.hooks :refer $ StateSlot RespoPlugin use-state make-hook-sandbox
     'respo-md.config $ %{} 'FileEntry
       :defs $ {}
         'dev? $ %{} 'CodeEntry
@@ -866,12 +1194,16 @@
         'Op $ %{} 'CodeEntry
           :doc "|Dispatch Op of the demo app, bound to the :dispatch-op type slot."
           :code $ quote $ defenum Op
-            :states (List respo.schema/CoordKey) respo-md.util.core/DemoState
+            :states (List respo.schema/CoordKey) StateNode
             :hydrate-storage EdnValue
           :schema $ quote EnumDef
         'StateNode $ %{} 'CodeEntry
-          :code $ quote $ defunion StateNode respo-md.util.core/DemoState (List respo.schema/CoordKey) (Map respo.schema/CoordKey StateNode)
+          :code $ quote $ defunion StateNode respo-md.util.core/DemoState respo-md.comp.md/MarkdownViewerState respo.hooks/ScrollFlags Bool String Number (List respo.schema/CoordKey) (Map respo.schema/CoordKey StateNode)
           :schema $ quote UnionDef
+        'make-states-op $ %{} 'CodeEntry
+          :doc "|Construct a `:states` `Op` for `respo.hooks/bind-states-op`."
+          :code $ quote $ defn make-states-op (cursor state) (Op :states cursor state)
+          :schema $ quote $ Fn (List respo.schema/CoordKey) StateNode (-> Op)
         'read-field $ %{} 'CodeEntry
           :code $ quote $ defn read-field (value field)
             match (try-struct->map value)
