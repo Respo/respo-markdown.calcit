@@ -347,10 +347,14 @@
           :code $ quote $ defn comp-image (chunk)
             let
                 useful $ &str:slice chunk 2 $ - (.len chunk) 1
-                index $ .unwrap $ str-find-index useful "|]("
-                content $ &str:slice useful 0 index
-                url $ &str:slice useful $ + index 2
-              img $ {} (:src url) (:class-name style-image) (:alt content)
+              match (str-find-index useful "|](")
+                (:some index)
+                  let
+                      content $ &str:slice useful 0 index
+                      url $ &str:slice useful $ + index 2
+                    img $ {} (:src url) (:class-name style-image) (:alt content)
+                (:none)
+                  img $ {} (:src |) (:class-name style-image) (:alt useful)
           :schema $ quote $ Fn String (-> respo.schema/Element) (:features :js-ffi)
         'comp-line $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-line (line)
@@ -369,9 +373,9 @@
                   , & $ render-inline $ &str:slice line 2
               (starts-with? line "| ")
                 let
-                    content $ js-ffi.contract/expect-string |String.trimLeft $ .!trimLeft line
+                    content $ respo-md.util.core/trim-left-spaces line
                     space-size $ &- (.len line) (.len content)
-                    spaces $ js-ffi.contract/expect-string |String.slice $ .!slice line 0 space-size
+                    spaces $ &str:slice line 0 space-size
                   div ({}) (<> spaces style-indent) (comp-line content)
               (or (starts-with? line "|* ") (starts-with? line "|- "))
                 li
@@ -697,8 +701,9 @@
               (:none) (split-block text)
               (:some result) (:blocks result)
           :schema $ quote $ Fn String (Map Tag O)
-            -> $ List Dynamic
+            -> $ List BlockToken
             :generics O
+            :features :js-ffi
             :open :decode
         'resolve-render-blocks $ %{} 'CodeEntry
           :code $ quote $ defn resolve-render-blocks (text options)
@@ -945,15 +950,16 @@
           :code $ quote $ defn main! ()
             println "|Running mode:" $ if config/dev? |dev |release
             if config/dev? $ calcit.js/load-console-formatter!
-            let
-                raw $ browser/storage-get $ .unwrap (get config/site :storage-key)
-              match raw
-                (:some value)
-                  match (edn:parse value)
-                    (:ok parsed)
-                      dispatch! $ schema/Op :hydrate-storage parsed
-                    (:err _) (raise "|Invalid Markdown storage payload")
-                (:none) &unit
+            match (get config/site :storage-key)
+              (:some storage-key)
+                match (browser/storage-get storage-key)
+                  (:some value)
+                    match (edn:parse value)
+                      (:ok parsed)
+                        dispatch! $ schema/Op :hydrate-storage parsed
+                      (:err _) (raise "|Invalid Markdown storage payload")
+                  (:none) &unit
+              (:none) &unit
             render-app!
             browser/add-event-listener! |beforeunload $ fn (event) (persist-storage!)
             browser/add-event-listener! |visibilitychange $ fn (event)
@@ -968,7 +974,9 @@
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'mount-target $ %{} 'CodeEntry
           :code $ quote $ defn mount-target ()
-            .unwrap $ browser/query-selector |.app
+            match (browser/query-selector |.app)
+              (:some el) el
+              (:none) (raise "|Mount target .app not found")
           :schema $ quote $ Fn (-> browser/DomElementHost)
         'next-store-of $ %{} 'CodeEntry
           :code $ quote $ defn next-store-of (op)
@@ -997,9 +1005,10 @@
                   (:none) ({})
                 payload $ {} $ :states
                   {} $ :data wire-data
-              browser/storage-set!
-                .unwrap $ get config/site :storage-key
-                format-cirru-edn payload
+              match (get config/site :storage-key)
+                (:some storage-key)
+                  browser/storage-set! storage-key $ format-cirru-edn payload
+                (:none) &unit
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'reload! $ %{} 'CodeEntry
           :code $ quote $ defn reload! ()
@@ -1058,7 +1067,10 @@
                 resolve-render-blocks sample $ {}
                 resolve-render-blocks sample $ {} $ :parse-result cached
             let
-                decoded $ respo-md.comp.md/decode-render-block $ BadBlockToken :math ([] nil 1)
+                decoded $ respo-md.comp.md/decode-render-block $ BadBlockToken :math
+                  []
+                    assert-type nil $ JsNullish Number
+                    , 1
                 cached $ assoc (parse-markdown |) :blocks $ [] decoded
               assert-perf |legacy-math-cache-stringification $ =
                 [] $ respo-md.util.core/BlockToken :math $ [] | |1
@@ -1077,7 +1089,8 @@
                 code-old "|```js\nconst x = 1\n"
                 code-new $ str code-old "|const y = 2\n```\n"
                 code-result $ parse-markdown-incremental code-old code-new $ parse-markdown code-old
-                legacy-state $ respo-md.util.core/read-demo-state $ {} (:draft base) (:text "|legacy inline") (:parse-result nil)
+                legacy-state $ respo-md.util.core/read-demo-state $ {} (:draft base) (:text "|legacy inline")
+                  :parse-result $ assert-type nil $ JsNullish respo-md.util.core/ParserResult
               assert-perf |incremental-mode $ :incremental? incremental
               assert-perf |typed-incremental-mode $ match (:mode incremental)
                 (:full) false
@@ -1144,7 +1157,8 @@
           :code $ quote $ defn test-option-block-boundaries! ()
             let
                 absent $ respo-md.util.core/split-block-incremental |x |xy $ []
-                present-nil $ respo-md.util.core/split-block-incremental |x |xy $ [] nil
+                present-nil $ respo-md.util.core/split-block-incremental |x |xy $ []
+                  assert-type nil $ JsNullish respo-md.util.core/BlockToken
                 empty-lines $ respo-md.util.core/split-block-incremental |x |xy $ []
                   respo-md.util.core/BlockToken :text $ []
               assert= true $ :incremental? absent
@@ -1165,9 +1179,13 @@
                 result $ respo-md.util.core/split-block-incremental before after prefix
               assert= true $ :incremental? result
               assert= (.len prefix) (:reused-blocks result)
-              assert= true $ identical?
-                .unwrap $ first prefix
-                .unwrap $ first $ :blocks result
+              assert= true $ match (first prefix)
+                (:some p)
+                  match
+                    first $ :blocks result
+                    (:some r) (identical? p r)
+                    (:none) false
+                (:none) false
               assert= (respo-md.util.core/scan-blocks after) (:blocks result)
             let
                 before "|原文🐈"
@@ -1220,7 +1238,6 @@
           :schema $ quote $ Fn Container Tag
             -> $ Option Dynamic
             :generics Container
-            :features :js-ffi
             :open :decode
           :tests $ []
             %{} 'TestEntry (:name |keeps-map-absence-and-falsey-payloads)
@@ -1369,7 +1386,7 @@
             assert= "|<math><mrow><mstyle mathvariant=\"double-struck\"><mi>R</mi></mstyle><mo>→</mo><mstyle mathvariant=\"double-struck\"><mrow><mi>C</mi></mrow></mstyle></mrow></math>" $ mathml-markup "|\\mathbb R \\to \\mathbb{C}" false
             assert= "|<math><mrow><mi mathvariant=\"normal\">Slerp</mi><mo>(</mo><mi>q</mi><mo>)</mo><mo>+</mo><mover accent=\"true\"><mrow><mi>q</mi></mrow><mo>¯</mo></mover><mo>+</mo><mi mathvariant=\"normal\">cosh</mi><mi>φ</mi><mspace width=\"1em\"></mspace><mo>⟨</mo><mi>x</mi><mo>⟩</mo></mrow></math>" $ mathml-markup "|\\operatorname{Slerp}(q)+\\bar{q}+\\cosh\\phi\\quad\\langle x\\rangle" false
             assert= "|<math><mrow><mrow><mo>(</mo><mtable><mtr><mtd><mrow><mi>a</mi></mrow></mtd><mtd><mrow><mi>b</mi></mrow></mtd></mtr><mtr><mtd><mrow><mi>c</mi></mrow></mtd><mtd><mrow><mi>d</mi></mrow></mtd></mtr></mtable><mo>)</mo></mrow></mrow></math>" $ mathml-markup |\begin{pmatrix}a&b\\c&d\end{pmatrix} false
-            assert= ([] nil |{unclosed) (respo-md.util.math/parse-math-raw-group |{unclosed)
+            assert= ([] None |{unclosed) (respo-md.util.math/parse-math-raw-group |{unclosed)
             assert=
               [] (respo-md.util.math/math-environment-html |matrix |x) |
               respo-md.util.math/parse-math-environment |{matrix}x
@@ -1416,6 +1433,17 @@
         'InlineToken $ %{} 'CodeEntry (:doc "|Typed payloads emitted to the inline renderer.")
           :code $ quote $ defenum InlineToken (:text String) (:code String) (:math String) (:url String) (:link String) (:image String) (:emphasis String) (:italic String)
           :schema $ quote EnumDef
+        'JsRegExpHost $ %{} 'CodeEntry
+          :code $ quote $ deftrait JsRegExpHost
+            .exec $ Fn JsRegExpHost String $ -> (JsNullish JsRegExpMatchHost)
+            .test $ Fn JsRegExpHost String $ -> Bool
+          :ffi $ {} (:backend :js) (:kind :external-object)
+          :schema $ quote Trait
+        'JsRegExpMatchHost $ %{} 'CodeEntry
+          :code $ quote $ deftrait JsRegExpMatchHost
+            .at $ Fn JsRegExpMatchHost Number $ -> (JsNullish String)
+          :ffi $ {} (:backend :js) (:kind :external-object)
+          :schema $ quote Trait
         'ParseMode $ %{} 'CodeEntry (:doc "|Describes how a parser result was produced.")
           :code $ quote $ def ParseMode
             defenum ParseMode (:full) (:incremental Number Number) (:fallback)
@@ -1524,10 +1552,10 @@
               (:none) None
               (:some matched)
                 match
-                  js-nullish->option $ calcit.js/aget (contract/expect-object |RegExp.match matched) 0
+                  try-js-cast (contract/expect-object |RegExp.match matched) JsRegExpMatchHost
+                  (:some arr)
+                    js-nullish->option $ arr .at 0
                   (:none) None
-                  (:some value)
-                    Some $ contract/expect-string |RegExp.capture value
           :schema $ quote $ Fn T
             -> $ Option String
             :generics T
@@ -1538,10 +1566,10 @@
               (:none) None
               (:some matched)
                 match
-                  js-nullish->option $ calcit.js/aget (contract/expect-object |RegExp.match matched) 1
+                  try-js-cast (contract/expect-object |RegExp.match matched) JsRegExpMatchHost
+                  (:some arr)
+                    js-nullish->option $ arr .at 1
                   (:none) None
-                  (:some value)
-                    Some $ contract/expect-string |RegExp.capture value
           :schema $ quote $ Fn T
             -> $ Option String
             :generics T
@@ -1549,23 +1577,23 @@
         'handle-inline-math $ %{} 'CodeEntry
           :code $ quote $ defn handle-inline-math (line)
             let
-                slash-matched $ .!match line peek-inline-math
                 dollar-end-idx $ if (starts-with? line |$)
                   .unwrap-or
                     str-find-index (&str:slice line 1) |$
                     , -1
                   , -1
-              if (js-present? slash-matched)
-                let
-                    formula $ .unwrap $ get1 slash-matched
-                    rest-line $ &str:slice line $ + 4 (.len formula)
-                  Some $ InlineMath :formula formula :rest-line rest-line
-                if (&< -1 dollar-end-idx)
+              match (regex-match1 peek-inline-math line)
+                (:some formula)
                   let
-                      formula $ &str:slice line 1 $ + 1 dollar-end-idx
-                      rest-line $ &str:slice line $ + 2 dollar-end-idx
+                      rest-line $ &str:slice line $ + 4 (.len formula)
                     Some $ InlineMath :formula formula :rest-line rest-line
-                  , None
+                (:none)
+                  if (&< -1 dollar-end-idx)
+                    let
+                        formula $ &str:slice line 1 $ + 1 dollar-end-idx
+                        rest-line $ &str:slice line $ + 2 dollar-end-idx
+                      Some $ InlineMath :formula formula :rest-line rest-line
+                    , None
           :schema $ quote $ Fn String
             -> $ Option InlineMath
             :features :js-ffi
@@ -1576,21 +1604,18 @@
                 = |* $ .unwrap-or (first left) |
                 let
                     next-left $ &str:slice left 1
-                    matched $ .!match next-left peek-emphasis
-                  if (js-present? matched)
+                  match (regex-match1 peek-emphasis next-left)
+                    (:some emphasis)
+                      let
+                          rest-line $ &str:slice next-left $ + 2 (.len emphasis)
+                        InlineStar :emphasis emphasis rest-line
+                    (:none) (InlineStar :literal)
+                match (regex-match1 peek-italic left)
+                  (:some italic)
                     let
-                        emphasis $ .unwrap $ get1 matched
-                        rest-line $ &str:slice next-left $ + 2 (.len emphasis)
-                      InlineStar :emphasis emphasis rest-line
-                    InlineStar :literal
-                let
-                    matched $ .!match left peek-italic
-                  if (js-present? matched)
-                    let
-                        italic $ .unwrap $ get1 matched
                         rest-line $ &str:slice left $ + 1 (.len italic)
                       InlineStar :italic italic rest-line
-                    InlineStar :literal
+                  (:none) (InlineStar :literal)
           :schema $ quote $ Fn String (-> InlineStar) (:features :js-ffi)
         'hydrate-demo-store $ %{} 'CodeEntry
           :code $ quote $ defn hydrate-demo-store (raw-store)
@@ -1607,10 +1632,11 @@
                         (:ok m) m
                         (:err _) (raise "|[Markdown] expected Struct or Map")
                   (:none) ({})
+                empty-state $ DemoState :draft | :text | :parse-result $ parse-markdown |
                 restored $ match (get states :data)
                   (:some data)
-                    if (nil? data) (read-demo-state nil) (read-demo-state data)
-                  (:none) (read-demo-state nil)
+                    if (nil? data) empty-state $ read-demo-state data
+                  (:none) empty-state
                 next-states $ decode-map-as
                   {} $ :data restored
                   Map respo.schema/CoordKey respo-md.schema/StateNode
@@ -1681,8 +1707,7 @@
           :code $ quote $ defn math-block-close-line? (line)
             let
                 trimmed $ trim line
-              or (&= trimmed |$$)
-                js-present? $ .!match trimmed pattern-math-block-close
+              or (&= trimmed |$$) (regex-test? pattern-math-block-close trimmed)
           :schema $ quote $ Fn String (-> Bool) (:features :js-ffi)
         'math-block-open-content $ %{} 'CodeEntry
           :code $ quote $ defn math-block-open-content (line)
@@ -1697,21 +1722,19 @@
           :code $ quote $ defn math-block-open? (line)
             let
                 trimmed $ trim line
-              or (&= trimmed |$$)
-                js-present? $ .!match trimmed pattern-math-block-open
+              or (&= trimmed |$$) (regex-test? pattern-math-block-open trimmed)
           :schema $ quote $ Fn String (-> Bool) (:features :js-ffi)
         'math-block-single-line-content $ %{} 'CodeEntry
           :code $ quote $ defn math-block-single-line-content (line)
             let
                 trimmed $ trim line
-                matched $ .!match trimmed peek-math-block-single-line
               if
                 and (starts-with? trimmed |$$) (ends-with? trimmed |$$)
                   &> (.len trimmed) 4
                 trim $ &str:slice trimmed 2 $ - (.len trimmed) 2
-                if (js-present? matched)
-                  trim $ .unwrap $ get1 matched
-                  , |
+                match (regex-match1 peek-math-block-single-line trimmed)
+                  (:some content) (trim content)
+                  (:none) |
           :schema $ quote $ Fn String (-> String) (:features :js-ffi)
         'math-block-single-line? $ %{} 'CodeEntry
           :code $ quote $ defn math-block-single-line? (line)
@@ -1720,7 +1743,7 @@
               or
                 and (starts-with? trimmed |$$) (ends-with? trimmed |$$)
                   &> (.len trimmed) 4
-                js-present? $ .!match trimmed peek-math-block-single-line
+                regex-test? peek-math-block-single-line trimmed
           :schema $ quote $ Fn String (-> Bool) (:features :js-ffi)
         'normalize-block-token $ %{} 'CodeEntry
           :code $ quote $ defn normalize-block-token (block)
@@ -1848,13 +1871,45 @@
                       (:none) (parse-markdown draft)
                   DemoState :draft draft :text text :parse-result parsed
           :schema $ quote $ Fn T (-> DemoState) (:generics T) (:features :js-ffi) (:open :decode)
+        'regex-exec $ %{} 'CodeEntry
+          :code $ quote $ defn regex-exec (pattern text)
+            match (try-js-cast pattern JsRegExpHost)
+              (:some re)
+                js-nullish->option $ re .exec text
+              (:none) None
+          :schema $ quote $ Fn JsObject String
+            -> $ Option JsRegExpMatchHost
+            :features :js-ffi
+        'regex-match0 $ %{} 'CodeEntry
+          :code $ quote $ defn regex-match0 (pattern text)
+            match (regex-exec pattern text)
+              (:some m)
+                js-nullish->option $ m .at 0
+              (:none) None
+          :schema $ quote $ Fn JsObject String
+            -> $ Option String
+            :features :js-ffi
+        'regex-match1 $ %{} 'CodeEntry
+          :code $ quote $ defn regex-match1 (pattern text)
+            match (regex-exec pattern text)
+              (:some m)
+                js-nullish->option $ m .at 1
+              (:none) None
+          :schema $ quote $ Fn JsObject String
+            -> $ Option String
+            :features :js-ffi
+        'regex-test? $ %{} 'CodeEntry
+          :code $ quote $ defn regex-test? (pattern text)
+            match (try-js-cast pattern JsRegExpHost)
+              (:some re) (re .test text)
+              (:none) false
+          :schema $ quote $ Fn JsObject String (-> Bool) (:features :js-ffi)
         'scan-block-iter $ %{} 'CodeEntry
           :code $ quote $ defn scan-block-iter (emit lines acc buffer mode)
-            if (empty? lines)
-              if (empty? buffer) acc $ &list:append acc $ emit mode buffer
-              let
-                  cursor $ .unwrap $ .first lines
-                  left $ &list:rest lines
+            match (destruct-list lines)
+              (:none)
+                if (empty? buffer) acc $ &list:append acc $ emit mode buffer
+              (:some cursor left)
                 match mode
                   :empty $ cond
                       &= cursor |
@@ -1863,16 +1918,24 @@
                       recur emit left acc
                         [] $ &str:slice cursor 3
                         , :code
-                    (not (js-nullish? (cursor.!match pattern-indented-code)))
-                      let
-                          raw $ cursor.!match pattern-indented-code
-                        recur emit left acc
-                          assert-type
-                            []
-                              .len $ .unwrap $ get1 raw
-                              &str:slice cursor $ .len $ .unwrap (get0 raw)
-                            List BlockBufferValue
-                          , :code
+                    (regex-test? pattern-indented-code cursor)
+                      match (regex-exec pattern-indented-code cursor)
+                        (:some raw)
+                          let
+                              prefix $ .unwrap-or
+                                js-nullish->option $ raw .at 1
+                                , |
+                              full $ .unwrap-or
+                                js-nullish->option $ raw .at 0
+                                , |
+                            recur emit left acc
+                              assert-type
+                                [] (.len prefix)
+                                  &str:slice cursor $ .len full
+                                List BlockBufferValue
+                              , :code
+                        (:none)
+                          recur emit left acc ([] cursor) :text
                     (math-block-single-line? cursor)
                       recur emit left
                         &list:append acc $ emit :math $ [] (math-block-single-line-content cursor)
@@ -1901,17 +1964,25 @@
                         &list:append acc $ emit :text buffer
                         [] $ &str:slice cursor 3
                         , :code
-                    (not (js-nullish? (cursor.!match pattern-indented-code)))
-                      let
-                          raw $ cursor.!match pattern-indented-code
-                        recur emit left
-                          &list:append acc $ emit :text buffer
-                          assert-type
-                            []
-                              .len $ .unwrap $ get1 raw
-                              &str:slice cursor $ .len $ .unwrap (get0 raw)
-                            List BlockBufferValue
-                          , :code
+                    (regex-test? pattern-indented-code cursor)
+                      match (regex-exec pattern-indented-code cursor)
+                        (:some raw)
+                          let
+                              prefix $ .unwrap-or
+                                js-nullish->option $ raw .at 1
+                                , |
+                              full $ .unwrap-or
+                                js-nullish->option $ raw .at 0
+                                , |
+                            recur emit left
+                              &list:append acc $ emit :text buffer
+                              assert-type
+                                [] (.len prefix)
+                                  &str:slice cursor $ .len full
+                                List BlockBufferValue
+                              , :code
+                        (:none)
+                          recur emit left acc (&list:append buffer cursor) :text
                     (math-block-single-line? cursor)
                       let
                           next-acc $ -> acc
@@ -1932,8 +2003,7 @@
                         , :table
                     true $ recur emit left acc (&list:append buffer cursor) :text
                   :code $ if
-                    or (starts-with? cursor "|```")
-                      not $ js-nullish? $ cursor.!match pattern-indented-code
+                    or (starts-with? cursor "|```") (regex-test? pattern-indented-code cursor)
                     recur emit left
                       &list:append acc $ emit :code buffer
                       []
@@ -1989,20 +2059,15 @@
             :features :js-ffi
         'scan-inline-iter $ %{} 'CodeEntry
           :code $ quote $ defn scan-inline-iter (emit acc line buffer mode)
-            if (&= | line)
-              if (&= | buffer) acc $ &list:append acc $ emit mode buffer
-              let
-                  cursor $ .unwrap $ .first line
-                  left $ &str:slice line 1
+            match (destruct-str line)
+              (:none)
+                if (&= | buffer) acc $ &list:append acc $ emit mode buffer
+              (:some cursor left)
                 match mode
                   :text $ if
-                    or
-                      js-present? $ .!match line peek-inline-math
-                      let
-                          dollar-end-idx $ if (starts-with? line |$)
-                            js-ffi.contract/expect-number |String.indexOf $ .!indexOf (&str:slice line 1) |$
-                            , -1
-                        &< -1 dollar-end-idx
+                    or (regex-test? peek-inline-math line)
+                      and (starts-with? line |$)
+                        .some? $ str-find-index (&str:slice line 1) |$
                     match (handle-inline-math line)
                       (:some parsed)
                         recur emit
@@ -2025,34 +2090,30 @@
                           recur emit
                             conj
                               if (&= | buffer) acc $ &list:append acc $ emit :text buffer
-                              emit :url $ .unwrap $ first pieces
+                              emit :url $ .unwrap-or (first pieces) |
                             str "| " $ respo-md.util.core/join-strings-dynamic (&list:rest pieces) "| "
                             , | :text
                         recur emit acc left (str buffer |h) :text
-                      |[ $ let
-                          guess $ get0 $ .!match line peek-link
-                        match guess
-                          (:some guess)
-                            recur emit
-                              conj
-                                if (&= | buffer) acc $ &list:append acc $ emit :text buffer
-                                emit :link guess
-                              &str:slice line $ .len guess
-                              , | :text
-                          (:none)
-                            recur emit acc left (str buffer |[) :text
-                      |! $ let
-                          guess $ get0 $ .!match line peek-image
-                        match guess
-                          (:some guess)
-                            recur emit
-                              conj
-                                if (&= | buffer) acc $ &list:append acc $ emit :text buffer
-                                emit :image guess
-                              &str:slice line $ .len guess
-                              , | :text
-                          (:none)
-                            recur emit acc left (str buffer |!) :text
+                      |[ $ match (regex-match0 peek-link line)
+                        (:some guess)
+                          recur emit
+                            conj
+                              if (&= | buffer) acc $ &list:append acc $ emit :text buffer
+                              emit :link guess
+                            &str:slice line $ .len guess
+                            , | :text
+                        (:none)
+                          recur emit acc left (str buffer |[) :text
+                      |! $ match (regex-match0 peek-image line)
+                        (:some guess)
+                          recur emit
+                            conj
+                              if (&= | buffer) acc $ &list:append acc $ emit :text buffer
+                              emit :image guess
+                            &str:slice line $ .len guess
+                            , | :text
+                        (:none)
+                          recur emit acc left (str buffer |!) :text
                       |* $ match (handle-inline-star left)
                         (:literal)
                           recur emit acc left (str buffer |*) :text
@@ -2182,6 +2243,12 @@
           :code $ quote $ defn table-line? (cursor)
             and (starts-with? cursor ||) (ends-with? cursor ||)
           :schema $ quote $ Fn String (-> Bool) (:features :js-ffi)
+        'trim-left-spaces $ %{} 'CodeEntry
+          :code $ quote $ defn trim-left-spaces (text)
+            if (starts-with? text "| ")
+              recur $ &str:slice text 1
+              , text
+          :schema $ quote $ Fn String (-> String)
         'typed-block $ %{} 'CodeEntry
           :code $ quote $ defn typed-block (mode buffer)
             match mode
@@ -2305,11 +2372,7 @@
                     table-html $ str |<mtable>
                       respo-md.util.core/join-strings-dynamic (map rows render-math-matrix-row) |
                       , |</mtable>
-                  str |<mrow>
-                    .unwrap-or (js-nullish->option open-html) |
-                    , table-html
-                      .unwrap-or (js-nullish->option close-html) |
-                      , |</mrow>
+                  str |<mrow> (.unwrap-or open-html |) table-html (.unwrap-or close-html |) |</mrow>
               str |<mrow><mi>begin</mi><mi> (escape-html name) |</mi></mrow>
           :schema $ quote $ Fn String String (-> String) (:features :js-ffi)
         'math-operator-char? $ %{} 'CodeEntry
@@ -2334,15 +2397,15 @@
         'matrix-environment-delimiters $ %{} 'CodeEntry
           :code $ quote $ defn matrix-environment-delimiters (name)
             match name
-              |pmatrix $ [] "|<mo>(</mo>" "|<mo>)</mo>"
-              |bmatrix $ [] |<mo>[</mo> |<mo>]</mo>
-              |Bmatrix $ [] |<mo>{</mo> |<mo>}</mo>
-              |vmatrix $ [] |<mo>|</mo> |<mo>|</mo>
-              |Vmatrix $ [] "|<mo>‖</mo>" "|<mo>‖</mo>"
-              |cases $ [] |<mo>{</mo> nil
-              _ $ [] nil nil
+              |pmatrix $ [] (Some "|<mo>(</mo>") (Some "|<mo>)</mo>")
+              |bmatrix $ [] (Some |<mo>[</mo>) (Some |<mo>]</mo>)
+              |Bmatrix $ [] (Some |<mo>{</mo>) (Some |<mo>}</mo>)
+              |vmatrix $ [] (Some |<mo>|</mo>) (Some |<mo>|</mo>)
+              |Vmatrix $ [] (Some "|<mo>‖</mo>") (Some "|<mo>‖</mo>")
+              |cases $ [] (Some |<mo>{</mo>) None
+              _ $ [] None None
           :schema $ quote $ Fn T
-            -> $ Tuple (JsNullish String) (JsNullish String)
+            -> $ Tuple (Option String) (Option String)
             :generics T
             :features :js-ffi
         'matrix-environment? $ %{} 'CodeEntry
@@ -2447,15 +2510,13 @@
             -> $ Option String
         'parse-command-name $ %{} 'CodeEntry
           :code $ quote $ defn parse-command-name (line)
-            let
-                matched $ .!match line peek-command-name
-              if (js-present? matched)
-                let
-                    name $ .unwrap $ get1 matched
-                  [] name $ &str:slice line $ .len name
-                [] nil line
+            match (respo-md.util.core/regex-match1 peek-command-name line)
+              (:some name)
+                [] (Some name)
+                  &str:slice line $ .len name
+              (:none) ([] None line)
           :schema $ quote $ Fn String
-            -> $ Tuple (JsNullish String) String
+            -> $ Tuple (Option String) String
             :features :js-ffi
         'parse-math-arg $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-arg (line)
@@ -2474,10 +2535,9 @@
             :features :js-ffi
         'parse-math-atom $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-atom (line)
-            if (&= | line) ([] || line)
-              let
-                  cursor $ .unwrap $ .first line
-                  left $ &str:slice line 1
+            match (destruct-str line)
+              (:none) ([] || line)
+              (:some cursor left)
                 cond
                     &= cursor "| "
                     parse-math-atom left
@@ -2488,14 +2548,18 @@
                           next-rest $ if (&= | rest-line) rest-line $ &str:slice rest-line 1
                         [] (str |<mrow> body |</mrow>) next-rest
                   (&= cursor |\) (parse-math-command left)
-                  (js-present? (.!match line peek-number))
-                    let
-                        matched $ .!match line peek-number
-                        content $ .unwrap $ get1 matched
-                        next-rest $ &str:slice line $ .len content
-                      []
-                        str |<mn> (escape-html content) |</mn>
-                        , next-rest
+                  (respo-md.util.core/regex-test? peek-number line)
+                    match (respo-md.util.core/regex-match1 peek-number line)
+                      (:some content)
+                        let
+                            next-rest $ &str:slice line $ .len content
+                          []
+                            str |<mn> (escape-html content) |</mn>
+                            , next-rest
+                      (:none)
+                        []
+                          str |<mi> (escape-html cursor) |</mi>
+                          , left
                   (&= cursor |') ([] "|<mo>′</mo>" left)
                   (math-operator-char? cursor)
                     [] (math-delimiter-html cursor) left
@@ -2509,7 +2573,7 @@
           :doc "|Parses a backslash-prefixed LaTeX-like command and returns a tuple of MathML html and remaining source."
           :code $ quote $ defn parse-math-command (line)
             let[] (name rest-line) (parse-command-name line)
-              match (js-nullish->option name)
+              match name
                 (:some name)
                   match name
                     |mathbf $ parse-math-styled-arg rest-line |bold
@@ -2553,7 +2617,7 @@
                     |sqrt $ let[] (index-html rest0) (parse-math-root-index rest-line)
                       let[] (content rest1) (parse-math-arg rest0)
                         []
-                          match (js-nullish->option index-html)
+                          match index-html
                             (:some index-html) (str |<mroot> content index-html |</mroot>)
                             (:none) (str |<msqrt> content |</msqrt>)
                           , rest1
@@ -2574,7 +2638,7 @@
         'parse-math-environment $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-environment (line)
             let[] (name rest-line) (parse-math-raw-group line)
-              match (js-nullish->option name)
+              match name
                 (:some name)
                   let
                       closing $ str |\end{ name |}
@@ -2598,18 +2662,21 @@
             :features :js-ffi
         'parse-math-raw-group $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-raw-group (line)
-            if
-              or (&= | line)
-                not $ &= |{ $ .unwrap (first line)
-              [] nil line
-              let
-                  end-index $ &str:find-index line |}
-                if (>= end-index 0)
-                  [] (&str:slice line 1 end-index)
-                    &str:slice line $ + end-index 1
-                  [] nil line
+            match (destruct-str line)
+              (:none) ([] None line)
+              (:some ch _rest)
+                if
+                  not $ &= |{ ch
+                  [] None line
+                  let
+                      end-index $ &str:find-index line |}
+                    if (>= end-index 0)
+                      []
+                        Some $ &str:slice line 1 end-index
+                        &str:slice line $ + end-index 1
+                      [] None line
           :schema $ quote $ Fn String
-            -> $ Tuple (JsNullish String) String
+            -> $ Tuple (Option String) String
             :features :js-ffi
         'parse-math-root-index $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-root-index (line)
@@ -2619,10 +2686,11 @@
                 = |[ $ .unwrap-or (.first line) |
               let[] (body rest-line)
                 parse-math-row (&str:slice line 1) (Some |])
-                [] body $ if (&= | rest-line) rest-line $ &str:slice rest-line 1
-              [] nil line
+                [] (Some body)
+                  if (&= | rest-line) rest-line $ &str:slice rest-line 1
+              [] None line
           :schema $ quote $ Fn String
-            -> $ Tuple (JsNullish String) String
+            -> $ Tuple (Option String) String
             :features :js-ffi
         'parse-math-row $ %{} 'CodeEntry
           :doc "|Consumes a sequence of math atoms until the source ends or a stop delimiter is reached."
@@ -2631,12 +2699,11 @@
             -> $ List String
         'parse-math-row-iter $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-row-iter (line stop-char acc)
-            if (&= | line) ([] acc line)
-              let
-                  cursor $ .unwrap $ .first line
+            match (destruct-str line)
+              (:none) ([] acc line)
+              (:some cursor _rest)
                 if
-                  and (.some? stop-char)
-                    &= cursor $ .unwrap stop-char
+                  = (Some cursor) stop-char
                   [] acc line
                   let[] (unit-html rest-line) (parse-math-unit line)
                     recur rest-line stop-char $ str acc unit-html
@@ -2686,7 +2753,7 @@
         'parse-math-text-arg $ %{} 'CodeEntry
           :code $ quote $ defn parse-math-text-arg (line operator?)
             let[] (content rest-line) (parse-math-raw-group line)
-              match (js-nullish->option content)
+              match content
                 (:some content)
                   []
                     if operator?
