@@ -1433,17 +1433,6 @@
         'InlineToken $ %{} 'CodeEntry (:doc "|Typed payloads emitted to the inline renderer.")
           :code $ quote $ defenum InlineToken (:text String) (:code String) (:math String) (:url String) (:link String) (:image String) (:emphasis String) (:italic String)
           :schema $ quote EnumDef
-        'JsRegExpHost $ %{} 'CodeEntry
-          :code $ quote $ deftrait JsRegExpHost
-            .exec $ Fn JsRegExpHost String $ -> (JsNullish JsRegExpMatchHost)
-            .test $ Fn JsRegExpHost String $ -> Bool
-          :ffi $ {} (:backend :js) (:kind :external-object)
-          :schema $ quote Trait
-        'JsRegExpMatchHost $ %{} 'CodeEntry
-          :code $ quote $ deftrait JsRegExpMatchHost
-            .at $ Fn JsRegExpMatchHost Number $ -> (JsNullish String)
-          :ffi $ {} (:backend :js) (:kind :external-object)
-          :schema $ quote Trait
         'ParseMode $ %{} 'CodeEntry (:doc "|Describes how a parser result was produced.")
           :code $ quote $ def ParseMode
             defenum ParseMode (:full) (:incremental Number Number) (:fallback)
@@ -1822,7 +1811,7 @@
           :code $ quote $ def peek-emphasis (respo-md.util.core/make-regexp "|^(.+)\\*\\*" |)
           :schema $ quote JsObject
         'peek-image $ %{} 'CodeEntry
-          :code $ quote $ def peek-image (respo-md.util.core/make-regexp "|^\\!\\[[^\\]]*\\]\\([^\\)]+\\)" |g)
+          :code $ quote $ def peek-image (respo-md.util.core/make-regexp "|^\\!\\[[^\\]]*\\]\\([^\\)]+\\)" |)
           :schema $ quote JsObject
         'peek-inline-math $ %{} 'CodeEntry
           :code $ quote $ def peek-inline-math (respo-md.util.core/make-regexp "|^\\\\\\((.+?)\\\\\\)" |)
@@ -1875,7 +1864,9 @@
           :code $ quote $ defn regex-exec (pattern text)
             match (try-js-cast pattern JsRegExpHost)
               (:some re)
-                js-nullish->option $ re .exec text
+                do
+                  when re.:global $ calcit.js/set! re.:last-index 0
+                  js-nullish->option $ re .exec text
               (:none) None
           :schema $ quote $ Fn JsObject String
             -> $ Option JsRegExpMatchHost
@@ -2280,6 +2271,7 @@
         quote $ ns respo-md.util.core $ :require
           calcit.test :refer $ is
           js-ffi.contract :as contract
+          js-ffi.shared :refer $ JsRegExpHost JsRegExpMatchHost
     'respo-md.util.math $ %{} 'FileEntry
       :defs $ {}
         'escape-html $ %{} 'CodeEntry
