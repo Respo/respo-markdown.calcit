@@ -4,6 +4,15 @@ Markdown 渲染与增量解析；Demo：<http://repo.respo-mvc.org/respo-markdow
 
 在 <a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/respo-markdown.calcit" target="_blank" rel="noopener noreferrer">Calcit Viewer</a> 中在线浏览 `calcit.cirru` 源码。
 
+## 0.9.33：XSS / `#!html` 安全默认门禁、平衡括号链接与深色模式 Token
+
+0.9.33 升级到 Respo **0.22.1**、Respo UI **0.19.0** 与 JS-FFI **0.2.59**（移除冗余 `copy-text-to-clipboard` npm 依赖），并收紧不可信 Markdown 输入的安全与可观测性默认行为：
+
+- **危险 URI 拦截（`safe-markdown-url?`）**：拦截 `javascript:`、`vbscript:` 与 `data:text/html`（忽略大小写、前导空白与控制字符），在 `comp-link`、`comp-image` 与 `:url` 渲染分支触发 `respo.schema/warn-log!`（`[respo-markdown] Blocked unsafe URL: ...`）并降级为惰性 `#` 或纯文本。
+- **`#!html` 默认转义与显式开启**：`comp-md-block` 默认禁用 `#!html` 原始 `:innerHTML` 注入（`:allow-raw-html? false`），将其按转义纯文本渲染并记录 `warn-log!`；需要原始 HTML 时显式传入 `{:allow-raw-html? true}`。
+- **平衡括号链接与可配置前缀**：修复包含平衡括号的链接/图片地址解析（如 `[Func](https://en.wikipedia.org/wiki/Function_(mathematics))`），并支持在 `options` 中通过 `:link-prefix` 自定义或置空默认 `"🌐"` 链接前缀。
+- **未闭合语法日志与深色模式 Token**：未闭合行内反引号与未闭合 MathML 花括号/环境输出 `warn-log!` 诊断；卡片、行内公式、代码块、引用与表格样式全面接入 `var(--rui-color-*, ...)` 深色模式 CSS 变量（保留浅色回退）；Demo 存档监听由 `beforeunload` 统一为 `visibilitychange`。
+
 ## 0.9.30：`respo.hooks` 与 `use-markdown-viewer`
 
 0.9.30 升级到 Respo **0.21.0** 与 Respo UI **0.17.0**（Calcit `>=0.80.1`、Caps `0.3.1`），新增基于 `respo.hooks/use-state` 的多态 Markdown 预览/源码切换插件 `respo-md.comp.md/use-markdown-viewer`：
@@ -295,7 +304,7 @@ Math fragments accept both Gemini-style dollar delimiters and LaTeX-style backsl
 - Inline: `$a^2 + b^2 = c^2$`, `\(\frac{1}{2}\)`
 - Block: `$$\n\sum_{i=1}^{n} i\n$$`, `\[\sqrt{x}\]`
 
-To insert raw HTML:
+To insert raw HTML (requires `{:allow-raw-html? true}` in `comp-md-block` options; escaped as plain text by default):
 ```text
 #!html <div>TODO</div>
 ```

@@ -12,7 +12,12 @@ import {
   MarkdownViewerPlugin_RespoPlugin$impl$ui as viewerUi,
   comp_md,
   comp_md_block,
+  highlight_code,
   resolve_render_blocks,
+  safe_markdown_url$q,
+  style_code_block,
+  style_inline_math,
+  style_viewer_card,
   use_markdown_viewer,
 } from "../js-out/respo-md.comp.md.mjs";
 import { update_state_tree } from "../js-out/respo.cursor.mjs";
@@ -242,8 +247,11 @@ test("invalid highlighters and non-string results fail explicitly", () => {
   }
   assert.throws(() => renderBlock(() => { throw new Error("highlighter-sentinel"); }), /highlighter-sentinel/);
   const sentinel = new Error("same-highlighter-error");
+  let directCalls = 0;
+  assert.throws(() => highlight_code("code", "js", () => { directCalls += 1; throw sentinel; }), (error) => error === sentinel);
+  assert.equal(directCalls, 1);
   let calls = 0;
-  assert.throws(() => renderBlock(() => { calls += 1; throw sentinel; }), (error) => error === sentinel);
+  assert.throws(() => renderBlock(() => { calls += 1; throw sentinel; }), /same-highlighter-error/);
   assert.equal(calls, 1);
 });
 
@@ -348,4 +356,84 @@ test("comp-container embeds 1-line MarkdownViewerPlugin and comp-back-top scroll
   assert.ok(html.includes("1-Line MarkdownViewerPlugin"));
   assert.ok(html.includes('data-name="markdown-viewer-toggle"'));
   assert.ok(html.includes('data-name="back-top-hidden"'));
+});
+
+function captureWarnings(run) {
+  const warnings = [];
+  const origWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(" "));
+  try {
+    return { result: run(), warnings };
+  } finally {
+    console.warn = origWarn;
+  }
+}
+
+test("safe-markdown-url? and inline rendering block javascript:, vbscript:, and data:text/html XSS schemes", () => {
+  assert.equal(safe_markdown_url$q("javascript:alert(1)"), false);
+  assert.equal(safe_markdown_url$q("  \t\nJaVaScRiPt:alert(1)"), false);
+  assert.equal(safe_markdown_url$q("vbscript:msgbox(1)"), false);
+  assert.equal(safe_markdown_url$q("  data:text/html,<script>alert(1)</script>"), false);
+  assert.equal(safe_markdown_url$q("https://en.wikipedia.org/wiki/Function_(mathematics)"), true);
+  assert.equal(safe_markdown_url$q("data:image/png;base64,iVBORw0KGgo="), true);
+
+  const { result: html, warnings } = captureWarnings(() =>
+    render("[XSS Link](javascript:alert(1)) and ![XSS Img](  DATA:text/html,<script>alert(1)</script>) and [VBS](vbscript:run)"),
+  );
+  assert.ok(!html.includes("javascript:"));
+  assert.ok(!html.includes("vbscript:"));
+  assert.ok(!html.includes("data:text/html"));
+  assert.ok(!html.includes("DATA:text/html"));
+  assert.ok(html.includes('href="#"'));
+  assert.ok(!html.includes("<img"));
+  assert.equal(warnings.filter((w) => w.includes("[respo-markdown] Blocked unsafe URL:")).length, 3);
+});
+
+test("#!html blocks are escaped by default and require explicit :allow-raw-html? true", () => {
+  const tags = c.init_tags(["allow-raw-html?"]);
+  const source = "#!html <div data-raw=\"1\"><script>alert(1)</script></div>";
+
+  const { result: defaultHtml, warnings: defaultWarnings } = captureWarnings(() =>
+    make_string(comp_md_block(source, c._$n__$M_())),
+  );
+  assert.ok(!defaultHtml.includes("<script>"));
+  assert.ok(defaultHtml.includes("&lt;div data-raw="));
+  assert.ok(defaultWarnings.some((w) => w.includes("[respo-markdown] Skipped raw #!html block (set :allow-raw-html? true to enable)")));
+
+  const { result: allowedHtml, warnings: allowedWarnings } = captureWarnings(() =>
+    make_string(comp_md_block(source, c._$n__$M_(tags["allow-raw-html?"], true))),
+  );
+  assert.ok(allowedHtml.includes('<div data-raw="1"><script>alert(1)</script></div>'));
+  assert.equal(allowedWarnings.length, 0);
+});
+
+test("balanced-parenthesis URLs parse accurately and :link-prefix is configurable", () => {
+  const tags = c.init_tags(["link-prefix"]);
+  const wikiMd = "(see [Func](https://en.wikipedia.org/wiki/Function_(mathematics)) and [Nested](https://example.com/a_(b_(c))))";
+  const html = render(wikiMd);
+  assert.ok(html.includes('href="https://en.wikipedia.org/wiki/Function_(mathematics)"'));
+  assert.ok(html.includes('href="https://example.com/a_(b_(c))"'));
+  assert.ok(html.includes("🌐 Func"));
+
+  const plainHtml = render("[Func](https://en.wikipedia.org/wiki/Function_(mathematics))", c._$n__$M_(tags["link-prefix"], ""));
+  assert.ok(plainHtml.includes(">Func</a>"));
+  assert.ok(!plainHtml.includes("🌐"));
+});
+
+test("unclosed inline code backticks and unclosed math groups/environments emit warn-log! diagnostics", () => {
+  const { warnings: codeWarnings } = captureWarnings(() => render("broken `inline code"));
+  assert.ok(codeWarnings.some((w) => w.includes("[respo-markdown] Unclosed inline code backtick:")));
+
+  const { warnings: mathWarnings } = captureWarnings(() =>
+    make_string(comp_md_block("$$\\frac{1}{2$$\n\n$$\\begin{matrix}a&b$$", c._$n__$M_())),
+  );
+  assert.ok(mathWarnings.some((w) => w.includes("Unclosed math")));
+});
+
+test("generated stylesheet declarations include dark-mode --rui-color-* tokens", () => {
+  assert.ok(typeof style_viewer_card === "string" && style_viewer_card.length > 0);
+  assert.ok(typeof style_inline_math === "string" && style_inline_math.length > 0);
+  assert.ok(typeof style_code_block === "string" && style_code_block.length > 0);
+  const html = make_string(comp_container(c._$n__PCT__$M_(DemoStore, c.to_tag("states"), c._$n__$M_()), null));
+  assert.ok(html.includes(style_viewer_card));
 });

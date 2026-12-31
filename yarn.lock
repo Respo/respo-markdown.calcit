@@ -178,13 +178,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"copy-text-to-clipboard@npm:^3.2.2":
-  version: 3.2.2
-  resolution: "copy-text-to-clipboard@npm:3.2.2"
-  checksum: 10c0/451796734a380f7da7b0af27c4d94e449719d3a2f2170e99c7e46eeee54cf3c4b4fdeabc185f6d6e8cbdf932e350831d05e8387c4bae8dcedb7fb961c600ddd4
-  languageName: node
-  linkType: hard
-
 "dayjs@npm:^1.11.13":
   version: 1.11.20
   resolution: "dayjs@npm:1.11.20"
@@ -620,7 +613,6 @@ __metadata:
   dependencies:
     bottom-tip: "npm:^0.1.5"
     cirru-color: "npm:^0.2.4"
-    copy-text-to-clipboard: "npm:^3.2.2"
     dayjs: "npm:^1.11.13"
     vite: "npm:8.3.1"
   languageName: unknown
